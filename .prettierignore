@@ -1,0 +1,7 @@
+vendor/
+SPEC.md
+pnpm-lock.yaml
+apps/web/dist/
+apps/edge/dist/
+node_modules/
+apps/web/public/phase/

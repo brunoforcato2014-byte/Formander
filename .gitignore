@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.angular/
+.wrangler/
+target/
+.env
+.env.*
+!.env.example
+playwright-report/
+test-results/
+*.log
+apps/web/public/phase/

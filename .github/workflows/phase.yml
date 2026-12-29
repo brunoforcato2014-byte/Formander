@@ -1,0 +1,23 @@
+name: Phase WASM
+on:
+  pull_request:
+    paths:
+      ["vendor/phase", "scripts/phase-build/**", ".github/workflows/phase.yml"]
+  workflow_dispatch:
+jobs:
+  wasm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: vendor/phase/.nvmrc
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: nightly-2026-11-19
+          targets: wasm32-unknown-unknown
+      - run: cargo install wasm-bindgen-cli --version 0.2.121 --locked
+      - run: bash scripts/build-wasm.sh
+        working-directory: vendor/phase

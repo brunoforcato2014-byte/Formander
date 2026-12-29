@@ -1,0 +1,49 @@
+{
+  "name": "formander-edge",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-11-18",
+  "durable_objects": {
+    "bindings": [{ "name": "ROOMS", "class_name": "RoomDurableObject" }],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RoomDurableObject"] }],
+  "vars": {
+    "ALLOWED_ORIGIN": "http://localhost:4200",
+    "APP_VERSION": "0.1.0",
+    "ENVIRONMENT": "local",
+  },
+  "env": {
+    "local": {
+      "name": "formander-edge-local",
+      "durable_objects": {
+        "bindings": [{ "name": "ROOMS", "class_name": "RoomDurableObject" }],
+      },
+      "vars": {
+        "ALLOWED_ORIGIN": "http://localhost:4200",
+        "APP_VERSION": "0.1.0",
+        "ENVIRONMENT": "local",
+      },
+    },
+    "staging": {
+      "name": "formander-edge-staging",
+      "durable_objects": {
+        "bindings": [{ "name": "ROOMS", "class_name": "RoomDurableObject" }],
+      },
+      "vars": {
+        "ALLOWED_ORIGIN": "https://staging.example.invalid",
+        "APP_VERSION": "0.1.0",
+        "ENVIRONMENT": "staging",
+      },
+    },
+    "production": {
+      "name": "formander-edge-production",
+      "durable_objects": {
+        "bindings": [{ "name": "ROOMS", "class_name": "RoomDurableObject" }],
+      },
+      "vars": {
+        "ALLOWED_ORIGIN": "https://example.invalid",
+        "APP_VERSION": "0.1.0",
+        "ENVIRONMENT": "production",
+      },
+    },
+  },
+}

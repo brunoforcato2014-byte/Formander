@@ -1,0 +1,29 @@
+<main class="shell">
+  <header>
+    <span class="eyebrow">Diagnóstico técnico · v0.1.0</span>
+    <h1>Formander</h1>
+    <p>Fundação para uma mesa privada de Commander.</p>
+  </header>
+  <section aria-label="Estado dos serviços" class="grid">
+    <article>
+      <h2>Backend</h2>
+      <strong [class.ok]="backend() === 'Conectado'">{{ backend() }}</strong>
+      <p>{{ backendDetail() }}</p>
+    </article>
+    <article>
+      <h2>Web Worker</h2>
+      <strong [class.ok]="workerStatus() === 'Pronto'">{{ workerStatus() }}</strong>
+      <p>{{ workerDetail() }}</p>
+    </article>
+    <article>
+      <h2>Phase WASM</h2>
+      <strong [class.ok]="wasm() === 'Carregado'">{{ wasm() }}</strong>
+      <p>{{ wasmDetail() }}</p>
+    </article>
+  </section>
+  <section class="environment">
+    <h2>Ambiente</h2>
+    <p>{{ environment() }}</p>
+    <button type="button" (click)="check()">Verificar novamente</button>
+  </section>
+</main>

@@ -1,0 +1,24 @@
+{
+  "name": "formander",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@11.25.0",
+  "scripts": {
+    "dev": "pnpm --parallel --filter @formander/web --filter @formander/edge dev",
+    "dev:web": "pnpm --filter @formander/web dev",
+    "dev:edge": "pnpm --filter @formander/edge dev",
+    "build": "pnpm -r build",
+    "lint": "pnpm -r lint",
+    "format": "prettier --check .",
+    "format:write": "prettier --write .",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "test:e2e": "playwright test",
+    "phase:build": "bash scripts/phase-build/build.sh",
+    "phase:test": "cargo test --manifest-path vendor/phase/Cargo.toml"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.58.2",
+    "prettier": "3.7.4"
+  }
+}
