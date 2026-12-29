@@ -1,0 +1,9 @@
+# ADR 002 — Formander Engine
+
+Status: **decision accepted, implementation gated by feasibility tests**. The Formander Engine will be maintained Rust code derived from Phase, compiled to WebAssembly and isolated in the host browser's Web Worker. The Cloudflare Worker remains a room relay. The host can inspect full state; guests must receive seat-specific projections.
+
+We will not rewrite Magic rules in TypeScript. A TypeScript port would duplicate the Phase rules engine and its parser, increasing maintenance and correctness risk. We also will not treat an upstream submodule as the permanent product engine: Formander needs independent maintenance. The preferred derivation is a history-preserving Git subtree or vendored import under `packages/engine`, with upstream commit and licenses recorded. We will retain `vendor/phase` until that derivation builds and passes regression tests. There will be one active runtime engine.
+
+Alternatives considered: keep the Phase submodule indefinitely, rewrite in TypeScript, or run Rust server-side. The present choice preserves the browser-host model and upstream provenance while allowing focused changes. Risks are large build dependencies, incomplete Commander rule coverage, private-view leaks, save incompatibility, and divergence from upstream. MIT/Apache-2.0 applies to Phase code; card text, art, data and brands need separate review. Upstream improvements will be imported selectively on a dedicated branch with versioned regression evidence.
+
+Promotion gate: original Rust tests, WASM load, four-seat Commander actions, private projections, and save/restore must pass. Until then this ADR does **not** authorize copying the source into `packages/engine` or declaring gameplay support. Current result is NO-GO pending evidence; see [feasibility report](../engine/feasibility-report.md).

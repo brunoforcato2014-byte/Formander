@@ -47,4 +47,14 @@ describe("diagnostic API", () => {
     );
     expect(response.status).toBe(404);
   });
+
+  it("rejects WebSocket probes from an untrusted origin", async () => {
+    const response = await worker.fetch(
+      new Request("http://localhost/api/v1/diagnostics/room/socket", {
+        headers: { Origin: "https://other.invalid", Upgrade: "websocket" },
+      }),
+      env,
+    );
+    expect(response.status).toBe(403);
+  });
 });

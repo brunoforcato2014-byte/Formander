@@ -1,5 +1,7 @@
 # Commander — Especificação de produto e arquitetura técnica
 
+> **Adendo de arquitetura (Etapa 01.1):** a engine de longo prazo do Formander será código Rust próprio derivado do Phase, mantido pelo projeto, compilado para WebAssembly e executado no Web Worker do anfitrião. O submódulo Phase fixado permanece como origem e base de validação até haver evidência de build, Commander multiplayer, projeções privadas e restauração. A promoção da cópia derivada depende do [ADR 002](docs/adr/002-formander-engine.md) e do relatório de viabilidade. As referências abaixo ao Phase como engine direta descrevem a proposta inicial e permanecem como registro histórico.
+
 **Versão:** 0.1 • **Data:** 29/12/2026 • **Status:** proposta para implementação incremental  
 **Nome:** codinome Commander (nome comercial a definir)  
 **Público:** Bruno Forcato e seu grupo de amigos  

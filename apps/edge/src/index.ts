@@ -83,6 +83,8 @@ export default {
       if (url.pathname.startsWith("/api/v1/diagnostics/room/")) {
         if (env.ENVIRONMENT !== "local")
           return json({ error: "not_found" }, 404, headers);
+        if (url.pathname.endsWith("/socket") && origin !== env.ALLOWED_ORIGIN)
+          return json({ error: "origin_forbidden" }, 403, headers);
         if (
           url.pathname !== "/api/v1/diagnostics/room/probe" &&
           url.pathname !== "/api/v1/diagnostics/room/socket"

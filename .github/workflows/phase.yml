@@ -1,12 +1,27 @@
-name: Phase WASM
+name: Phase engine validation
 on:
+  push:
+    branches: [feature/formander-engine]
+    paths:
+      - "vendor/phase"
+      - "tests/engine/**"
+      - "scripts/engine-build/**"
+      - "scripts/phase-build/**"
+      - "apps/web/src/app/engine.worker.ts"
+      - ".github/workflows/phase.yml"
   pull_request:
     paths:
-      ["vendor/phase", "scripts/phase-build/**", ".github/workflows/phase.yml"]
+      - "vendor/phase"
+      - "tests/engine/**"
+      - "scripts/engine-build/**"
+      - "scripts/phase-build/**"
+      - "apps/web/src/app/engine.worker.ts"
+      - ".github/workflows/phase.yml"
   workflow_dispatch:
 jobs:
-  wasm:
+  original-engine-and-wasm:
     runs-on: ubuntu-latest
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
         with:
@@ -14,10 +29,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: vendor/phase/.nvmrc
-      - uses: dtolnay/rust-toolchain@master
+      - uses: pnpm/action-setup@v4
         with:
-          toolchain: nightly-2026-11-19
-          targets: wasm32-unknown-unknown
-      - run: cargo install wasm-bindgen-cli --version 0.2.121 --locked
-      - run: bash scripts/build-wasm.sh
+          version: 11.25.0
+      - run: rustup toolchain install nightly-2026-11-19 --profile minimal --component rustfmt --component clippy --component rustc-codegen-cranelift-preview --target wasm32-unknown-unknown
+      - run: cargo test --locked -p phase-engine --test integration_2 aether_gale_returns_every_target_after_commander_replacement_choices
         working-directory: vendor/phase
+      - run: bash scripts/engine-build/test.sh
+      - run: cargo install wasm-bindgen-cli --version 0.2.121 --locked
+      - run: bash scripts/phase-build/build.sh
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @formander/web build
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm exec playwright test tests/e2e/engine-wasm.spec.ts
+      - run: git -C vendor/phase status --short

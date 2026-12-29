@@ -1,3 +1,5 @@
 # Formander agent instructions
 
 Read `SPEC.md` and the relevant ADR before changing architecture. This repository is a private Commander project. The host browser is the initial rules authority; Cloudflare only relays and manages rooms. Put Magic rules in Phase, never Angular components. Inspect real Phase APIs before implementing adapters; do not invent capabilities or mask failures with mocks. Preserve player privacy: guests must receive projected views only. Keep changes small, tested, and documented. Never commit secrets, deploy, create paid resources, or publish upstream contributions without explicit authorization. Use `pnpm` commands from the root. Respect the pinned Phase submodule and upstream licenses.
+
+ADR 002 selects a future Formander-maintained Rust engine derived from Phase. Keep the upstream submodule unchanged until the original build, four-seat Commander tests, private projections and trusted restore pass. Do not claim the derived engine exists before those gates. The owner has explicitly authorized a public GitHub repository, superseding the earlier private-repository preference.

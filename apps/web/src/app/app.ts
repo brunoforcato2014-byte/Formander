@@ -24,7 +24,7 @@ export class App implements OnDestroy {
     this.workerStatus.set('Verificando');
     this.wasm.set('Verificando');
     try {
-      const response = await fetch('http://localhost:8787/api/v1/health', { cache: 'no-store' });
+      const response = await fetch('/api/v1/health', { cache: 'no-store' });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const body: unknown = await response.json();
       if (!body || typeof body !== 'object' || !('status' in body) || body.status !== 'ok')

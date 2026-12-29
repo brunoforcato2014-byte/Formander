@@ -13,9 +13,15 @@
     "format:write": "prettier --write .",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
-    "test:e2e": "playwright test",
+    "test:e2e": "playwright test tests/e2e/diagnostics.spec.ts",
     "phase:build": "bash scripts/phase-build/build.sh",
-    "phase:test": "cargo test --manifest-path vendor/phase/Cargo.toml"
+    "phase:test": "cargo test --manifest-path vendor/phase/Cargo.toml",
+    "engine:check": "node scripts/setup/check-environment.mjs",
+    "engine:build": "bash scripts/phase-build/build.sh",
+    "engine:test": "bash scripts/engine-build/test.sh",
+    "engine:test:commander": "bash scripts/engine-build/test.sh commander_has_four_distinct_seats_and_forty_life",
+    "engine:test:privacy": "bash scripts/engine-build/test.sh opponent_hand_identity_is_absent_from_each_other_seat_projection",
+    "engine:test:restore": "bash scripts/engine-build/test.sh priority_transition_survives_trusted_save_restore"
   },
   "devDependencies": {
     "@playwright/test": "1.58.2",
