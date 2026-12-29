@@ -1,6 +1,7 @@
 import { Component, OnDestroy, signal } from '@angular/core';
+import { WorkerEngineClient } from '@formander/engine-adapter';
 
-type ProbeReply = { type: 'ready' } | { type: 'wasm'; ok: boolean; detail: string };
+type ProbeReply = { type: 'ready' };
 
 @Component({ selector: 'app-root', imports: [], templateUrl: './app.html', styleUrl: './app.scss' })
 export class App implements OnDestroy {
@@ -14,12 +15,15 @@ export class App implements OnDestroy {
     `${navigator.userAgent} · ${location.protocol} · ${navigator.language}`,
   );
   private worker?: Worker;
+  private engineClient?: WorkerEngineClient;
+  private checkGeneration = 0;
 
   constructor() {
     this.check();
   }
 
   async check(): Promise<void> {
+    const generation = ++this.checkGeneration;
     this.backend.set('Verificando');
     this.workerStatus.set('Verificando');
     this.wasm.set('Verificando');
@@ -35,7 +39,7 @@ export class App implements OnDestroy {
       this.backend.set('Indisponível');
       this.backendDetail.set(error instanceof Error ? error.message : 'Falha desconhecida');
     }
-    this.worker?.terminate();
+    this.engineClient?.shutdown();
     try {
       this.worker = new Worker(new URL('./engine.worker', import.meta.url), { type: 'module' });
       this.worker.onmessage = ({ data }: MessageEvent<ProbeReply>) => {
@@ -43,16 +47,27 @@ export class App implements OnDestroy {
           this.workerStatus.set('Pronto');
           this.workerDetail.set('Mensagem recebida do worker dedicado.');
         }
-        if (data.type === 'wasm') {
-          this.wasm.set(data.ok ? 'Carregado' : 'Indisponível');
-          this.wasmDetail.set(data.detail);
-        }
       };
       this.worker.onerror = () => {
         this.workerStatus.set('Falhou');
         this.workerDetail.set('Falha ao iniciar o worker.');
       };
       this.worker.postMessage({ type: 'probe' });
+      this.engineClient = new WorkerEngineClient(this.worker);
+      void this.engineClient.initialize().then(
+        (info) => {
+          if (generation !== this.checkGeneration) return;
+          this.wasm.set('Carregado');
+          this.wasmDetail.set(
+            `Phase respondeu: ${info.ping} · versão ${info.engineVersion} · revisão ${info.sourceRevision.slice(0, 12)}`,
+          );
+        },
+        (error: unknown) => {
+          if (generation !== this.checkGeneration) return;
+          this.wasm.set('Indisponível');
+          this.wasmDetail.set(error instanceof Error ? error.message : 'Falha na engine');
+        },
+      );
     } catch (error) {
       this.workerStatus.set('Falhou');
       this.workerDetail.set(error instanceof Error ? error.message : 'Worker não suportado');
@@ -62,6 +77,6 @@ export class App implements OnDestroy {
   }
 
   ngOnDestroy(): void {
-    this.worker?.terminate();
+    this.engineClient?.shutdown();
   }
 }

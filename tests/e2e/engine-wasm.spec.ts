@@ -9,4 +9,7 @@ test("loads the real pinned Phase WASM inside a dedicated worker", async ({
     timeout: 30_000,
   });
   await expect(page.getByText(/Phase respondeu:/)).toBeVisible();
+  await expect(
+    page.getByText(/versão 0\.153\.0 · revisão 9de77673d732/),
+  ).toBeVisible();
 });

@@ -50,6 +50,9 @@ importers:
       '@angular/router':
         specifier: ^21.2.0
         version: 21.2.28(@angular/common@21.2.28(@angular/core@21.2.28(@angular/compiler@21.2.28)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@21.2.28(@angular/compiler@21.2.28)(rxjs@7.8.2))(@angular/platform-browser@21.2.28(@angular/common@21.2.28(@angular/core@21.2.28(@angular/compiler@21.2.28)(rxjs@7.8.2))(rxjs@7.8.2))(@angular/core@21.2.28(@angular/compiler@21.2.28)(rxjs@7.8.2)))(rxjs@7.8.2)
+      '@formander/engine-adapter':
+        specifier: workspace:*
+        version: link:../../packages/engine-adapter
       rxjs:
         specifier: ~7.8.0
         version: 7.8.2
@@ -78,6 +81,12 @@ importers:
       vitest:
         specifier: ^4.0.8
         version: 4.1.12(@types/node@26.6.12)(jsdom@28.1.0(supports-color@10.2.2))(vite@7.3.8(@types/node@26.6.12)(sass@1.97.3))
+
+  packages/engine-adapter:
+    devDependencies:
+      typescript:
+        specifier: 5.9.3
+        version: 5.9.3
 
 packages:
 

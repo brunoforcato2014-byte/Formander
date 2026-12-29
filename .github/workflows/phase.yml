@@ -8,6 +8,11 @@ on:
       - "scripts/engine-build/**"
       - "scripts/phase-build/**"
       - "apps/web/src/app/engine.worker.ts"
+      - "apps/web/src/app/app.ts"
+      - "apps/web/src/app/app.html"
+      - "packages/engine-adapter/**"
+      - "tests/e2e/engine-wasm.spec.ts"
+      - "pnpm-lock.yaml"
       - ".github/workflows/phase.yml"
   pull_request:
     paths:
@@ -16,6 +21,11 @@ on:
       - "scripts/engine-build/**"
       - "scripts/phase-build/**"
       - "apps/web/src/app/engine.worker.ts"
+      - "apps/web/src/app/app.ts"
+      - "apps/web/src/app/app.html"
+      - "packages/engine-adapter/**"
+      - "tests/e2e/engine-wasm.spec.ts"
+      - "pnpm-lock.yaml"
       - ".github/workflows/phase.yml"
   workflow_dispatch:
 jobs:
