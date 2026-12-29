@@ -4,6 +4,16 @@ addEventListener('message', async (event: MessageEvent<{ type: string }>) => {
   postMessage({ type: 'ready' });
   try {
     const url = '/phase/engine_wasm.js';
+    const artifact = await fetch(url, { method: 'HEAD', cache: 'no-store' });
+    if (!artifact.ok || !artifact.headers.get('content-type')?.includes('javascript')) {
+      postMessage({
+        type: 'wasm',
+        ok: false,
+        detail:
+          'Phase WASM ainda não foi compilado. Instale o toolchain do Phase e execute pnpm phase:build.',
+      });
+      return;
+    }
     const engine = await import(/* @vite-ignore */ url);
     await engine.default('/phase/engine_wasm_bg.wasm');
     const result: unknown = engine.ping();
