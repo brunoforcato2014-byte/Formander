@@ -1,10 +1,17 @@
 import { Component, OnDestroy, signal } from '@angular/core';
+import { RouterOutlet } from '@angular/router';
 import { WorkerEngineClient } from '@formander/engine-adapter';
 
 type ProbeReply = { type: 'ready' };
 
-@Component({ selector: 'app-root', imports: [], templateUrl: './app.html', styleUrl: './app.scss' })
+@Component({
+  selector: 'app-root',
+  imports: [RouterOutlet],
+  templateUrl: './app.html',
+  styleUrl: './app.scss',
+})
 export class App implements OnDestroy {
+  readonly isPlayground = location.pathname === '/playground';
   readonly backend = signal('Verificando');
   readonly backendDetail = signal('');
   readonly workerStatus = signal('Verificando');
@@ -19,7 +26,7 @@ export class App implements OnDestroy {
   private checkGeneration = 0;
 
   constructor() {
-    this.check();
+    if (!this.isPlayground) this.check();
   }
 
   async check(): Promise<void> {

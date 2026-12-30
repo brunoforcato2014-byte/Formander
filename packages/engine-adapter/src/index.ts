@@ -23,6 +23,7 @@ export interface LegalActions {
 
 export interface EnginePort {
   initialize(): Promise<EngineInfo>;
+  getFormatRegistry(): Promise<ReadonlyArray<Record<string, unknown>>>;
   loadCardDatabase(data: Uint8Array): Promise<number>;
   createGame(config: GameConfig): Promise<unknown>;
   submitAction(
@@ -39,6 +40,7 @@ export interface EnginePort {
 
 export type EngineCommand =
   | { type: "initialize" }
+  | { type: "getFormatRegistry" }
   | { type: "loadCardDatabase"; data: Uint8Array }
   | { type: "createGame"; config: GameConfig }
   | {
@@ -207,6 +209,13 @@ export class WorkerEngineClient implements EnginePort {
       sourceRevision: value["sourceRevision"],
       engineVersion: value["engineVersion"],
     };
+  }
+
+  async getFormatRegistry(): Promise<ReadonlyArray<Record<string, unknown>>> {
+    const value = await this.request({ type: "getFormatRegistry" });
+    if (!Array.isArray(value) || !value.every(isRecord))
+      throw new Error("Invalid format registry response");
+    return value;
   }
 
   createGame(config: GameConfig): Promise<unknown> {

@@ -52,6 +52,12 @@ button {
   cursor: pointer;
   font-weight: 700;
 }
+.playground-link {
+  display: inline-block;
+  margin-top: 12px;
+  color: #f2b878;
+  font-weight: 700;
+}
 @media (min-width: 700px) {
   .grid {
     grid-template-columns: repeat(3, 1fr);

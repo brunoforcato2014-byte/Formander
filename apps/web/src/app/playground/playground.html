@@ -1,0 +1,206 @@
+@if (!local) {
+  <main class="playground">
+    <h1>Engine Playground indisponível</h1>
+    <p>Esta ferramenta de diagnóstico só abre em localhost.</p>
+  </main>
+} @else {
+  <main class="playground">
+    <header>
+      <div>
+        <span class="eyebrow">Ferramenta local de desenvolvimento · dados privados do host</span>
+        <h1>Engine Playground</h1>
+        <p>Partida e ações executadas somente pelo Phase WASM no Web Worker.</p>
+      </div>
+      <a href="/">Voltar ao diagnóstico</a>
+    </header>
+
+    <section class="panel controls" aria-label="Preparação da engine">
+      <h2>Preparação</h2>
+      <p>
+        <strong>Estado:</strong> {{ store.stage() }} · <strong>Perfil:</strong>
+        {{ store.profile() }}
+      </p>
+      @if (store.info(); as info) {
+        <p>Phase {{ info.engineVersion }} · revisão {{ info.sourceRevision }} · {{ info.ping }}</p>
+      }
+      <div class="control-row">
+        <button type="button" [disabled]="store.busy()" (click)="store.initialize()">
+          Inicializar WASM
+        </button>
+        <label
+          >Base de cartas exportada pelo Phase
+          <input
+            type="file"
+            accept=".json"
+            [disabled]="store.busy() || store.stage() !== 'READY'"
+            (change)="file($event, 'catalog')"
+        /></label>
+        <label
+          >DeckList JSON com quatro assentos
+          <input
+            type="file"
+            accept=".json"
+            [disabled]="store.busy()"
+            (change)="file($event, 'decks')"
+        /></label>
+      </div>
+      <p>
+        Catálogo: {{ store.catalogCount() ?? 'não carregado' }} · Decks:
+        {{ store.deckName() || 'não carregados' }}
+      </p>
+      <div class="control-row">
+        <label
+          >Seed
+          <input
+            type="number"
+            min="0"
+            step="1"
+            [value]="seed"
+            (input)="seed = +$any($event.target).value"
+        /></label>
+        <label
+          >Jogador inicial
+          <select [value]="firstPlayer" (change)="firstPlayer = +$any($event.target).value">
+            <option value="0">P1</option>
+            <option value="1">P2</option>
+            <option value="2">P3</option>
+            <option value="3">P4</option>
+          </select></label
+        >
+        <button
+          type="button"
+          [disabled]="
+            store.busy() || store.stage() !== 'READY' || !store.catalogCount() || !store.deckData()
+          "
+          (click)="create()"
+        >
+          Criar Commander
+        </button>
+        <button type="button" [disabled]="store.busy()" (click)="store.reset()">
+          Encerrar worker
+        </button>
+      </div>
+      @if (store.error()) {
+        <p class="error" role="alert">{{ store.error() }}</p>
+      }
+    </section>
+
+    @if (store.view()) {
+      <section class="panel" aria-label="Mesa">
+        <div class="section-title">
+          <h2>Mesa projetada</h2>
+          <span>Perspectiva P{{ store.selectedSeat() + 1 }}</span>
+        </div>
+        <p>
+          Turno: {{ store.state()?.['turn_number'] ?? '—' }} · Fase:
+          {{ store.state()?.['phase'] ?? '—' }} · Ativo:
+          {{ store.state()?.['active_player'] | json }} · Prioridade:
+          {{ store.state()?.['priority_player'] | json }}
+        </p>
+        <p>Decisão pendente: {{ store.state()?.['waiting_for'] | json }}</p>
+        <div class="seats">
+          @for (player of store.players(); track $index) {
+            <button
+              type="button"
+              class="seat"
+              [class.selected]="store.selectedSeat() === $index"
+              [disabled]="store.busy()"
+              (click)="store.selectSeat($index)"
+            >
+              <strong>P{{ $index + 1 }}</strong
+              ><span>Vida {{ player['life'] ?? '—' }}</span
+              ><small
+                >Mão {{ $any(player['hand'])?.length ?? '—' }} · Biblioteca
+                {{ $any(player['library'])?.length ?? '—' }}</small
+              >
+            </button>
+          }
+        </div>
+      </section>
+      <div class="columns">
+        <section class="panel">
+          <h2>Mão · P{{ store.selectedSeat() + 1 }}</h2>
+          <div class="cards">
+            @for (card of store.hand(); track card['id']) {
+              <app-card-tile [card]="card" />
+            }
+          </div>
+        </section>
+        <section class="panel">
+          <h2>Zona de comando</h2>
+          <div class="cards">
+            @for (card of store.commanders(); track card['id']) {
+              <app-card-tile [card]="card" />
+            }
+          </div>
+        </section>
+      </div>
+      <section class="panel">
+        <h2>Campo de batalha</h2>
+        <div class="cards">
+          @for (card of store.battlefield(); track card['id']) {
+            <app-card-tile [card]="card" />
+          } @empty {
+            <p>Nenhuma permanente.</p>
+          }
+        </div>
+      </section>
+      <section class="panel">
+        <h2>Stack</h2>
+        <pre>{{ store.stack() | json }}</pre>
+      </section>
+      <div class="columns">
+        <section class="panel" aria-label="Ações legais">
+          <h2>Ações legais · P{{ store.selectedSeat() + 1 }}</h2>
+          <p>
+            {{ store.legal()?.actions?.length ?? 0 }} ações devolvidas pela engine ·
+            {{ store.distinctActions().length }} opções distintas. Nenhuma ação é aplicada
+            automaticamente.
+          </p>
+          <div class="actions">
+            @for (action of store.distinctActions(); track $index) {
+              <button type="button" [disabled]="store.busy()" (click)="this.action(action)">
+                <strong>{{ label(action) }}</strong
+                ><small>{{ action | json }}</small>
+              </button>
+            }
+          </div>
+        </section>
+        <details class="panel" aria-label="Projeção do jogador">
+          <summary>Projeção autorizada · P{{ store.selectedSeat() + 1 }}</summary>
+          <p>
+            JSON retornado por <code>get_viewer_snapshot_js</code>. Pode conter informação privada
+            deste assento.
+          </p>
+          <pre>{{ store.view() | json }}</pre>
+        </details>
+      </div>
+      <section class="panel">
+        <h2>Checkpoint privado</h2>
+        <p>
+          Guardado somente na memória desta aba. O restore cria outro worker e recarrega o catálogo.
+          O Phase troca a seed RNG ao restaurar; R24 continua pendente.
+        </p>
+        <div class="control-row">
+          <button type="button" [disabled]="store.busy()" (click)="store.save()">Salvar</button>
+          <button
+            type="button"
+            [disabled]="store.busy() || !store.checkpoint()"
+            (click)="store.restore()"
+          >
+            Restaurar em novo worker
+          </button>
+          <span>Última operação: {{ store.lastMs() ?? '—' }} ms</span>
+        </div>
+      </section>
+    }
+    <details class="panel">
+      <summary>Console administrativo</summary>
+      <ol>
+        @for (line of store.log(); track $index) {
+          <li>{{ line }}</li>
+        }
+      </ol>
+    </details>
+  </main>
+}

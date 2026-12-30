@@ -6,3 +6,5 @@
 4. **Private beta:** two-hour sessions, recovery tests, cost and performance measurements, license audit, authorized staging.
 
 Each stage requires passing tests and documented limits before the next stage.
+
+The local Engine Playground now exercises one four-seat WASM start, projected views, a mulligan keep action and a basic restore/continuation path. See `docs/engine/playground.md`. This is partial evidence within stage 1, not completion of its rules or privacy gate.

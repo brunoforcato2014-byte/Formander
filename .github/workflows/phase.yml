@@ -9,6 +9,9 @@ on:
       - scripts/phase-build/**
       - tests/engine/**
       - tests/e2e/engine-wasm.spec.ts
+      - tests/e2e/playground.spec.ts
+      - scripts/playground/**
+      - package.json
       - apps/web/**
       - packages/engine-adapter/**
       - pnpm-lock.yaml
@@ -20,6 +23,9 @@ on:
       - scripts/phase-build/**
       - tests/engine/**
       - tests/e2e/engine-wasm.spec.ts
+      - tests/e2e/playground.spec.ts
+      - scripts/playground/**
+      - package.json
       - apps/web/**
       - packages/engine-adapter/**
       - pnpm-lock.yaml
@@ -152,6 +158,7 @@ jobs:
       - name: Verify artifact provenance
         run: node scripts/phase-build/check-artifact.mjs apps/web/public/phase ${{ matrix.profile }}
       - run: pnpm install --frozen-lockfile
+      - run: pnpm playground:prepare
       - run: pnpm --filter @formander/web build
       - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm exec playwright test tests/e2e/engine-wasm.spec.ts tests/e2e/engine-client.spec.ts
+      - run: pnpm exec playwright test tests/e2e/engine-wasm.spec.ts tests/e2e/engine-client.spec.ts tests/e2e/playground.spec.ts

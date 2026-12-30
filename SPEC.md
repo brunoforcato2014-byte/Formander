@@ -2,6 +2,8 @@
 
 **Versão:** 0.2 • **Data:** 30/12/2026 • **Status:** fundação e pipeline validados; viabilidade da engine em andamento (NO-GO para multiplayer)
 **Nome:** Formander
+
+> Adendo de implementação: o Engine Playground local em `/playground` foi adicionado como ferramenta de validação parcial. A documentação e a evidência executada estão em `docs/engine/playground.md`. Os gates de multiplayer desta especificação permanecem independentes.
 **Público:** Bruno Forcato e seu grupo de amigos  
 **Formato inicial:** Commander casual, 4 lugares, partidas privadas, navegador mobile e desktop.
 

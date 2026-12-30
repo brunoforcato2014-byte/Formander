@@ -13,3 +13,7 @@ Phase itself pins Rust `nightly-2026-11-19`, wasm target, `wasm-bindgen-cli 0.2.
 Run `powershell -File scripts/setup/check-environment.ps1` (or `bash scripts/setup/check-environment.sh`) to inspect prerequisites. The `scripts/engine-build/test.sh` probe uses the original Phase code and lockfile; it does not modify the pinned commit. The engine validation workflow runs on `feature/formander-engine` and relevant pull requests. See [feasibility status](docs/engine/feasibility-report.md).
 
 No deployment is configured or authorized. `apps/edge/wrangler.jsonc` contains placeholder domains for staging and production; replace them before any manually authorized deployment. Put secrets in Wrangler secrets, never in the repository.
+
+## Local Engine Playground
+
+After preparing a compatible Phase WASM artifact, run `pnpm playground` and open `http://localhost:4200/playground`. Load the generated `build/playground/cards.json` and `decks.json` in the page. See [playground instructions](docs/engine/playground.md). The route is local-only and diagnostic; multiplayer remains NO-GO.

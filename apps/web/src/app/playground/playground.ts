@@ -1,0 +1,46 @@
+import { Component, OnDestroy, inject } from '@angular/core';
+import { JsonPipe } from '@angular/common';
+import { PlaygroundStore } from './playground.store';
+import { CardTile } from './card-tile';
+
+@Component({
+  selector: 'app-playground',
+  imports: [JsonPipe, CardTile],
+  providers: [PlaygroundStore],
+  templateUrl: './playground.html',
+  styleUrl: './playground.scss',
+})
+export class Playground implements OnDestroy {
+  readonly store = inject(PlaygroundStore);
+  readonly local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+  seed = 42;
+  firstPlayer = 0;
+
+  async file(event: Event, kind: 'catalog' | 'decks'): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const selected = input.files?.[0];
+    if (!selected) return;
+    if (kind === 'catalog') await this.store.loadCatalog(selected);
+    else await this.store.loadDecks(selected);
+    input.value = '';
+  }
+
+  create(): void {
+    void this.store.create(Number(this.seed), Number(this.firstPlayer));
+  }
+
+  action(value: unknown): void {
+    if (typeof value !== 'object' || value === null || !('type' in value)) return;
+    void this.store.submit(value as { type: string; [key: string]: unknown });
+  }
+
+  label(value: unknown): string {
+    if (typeof value !== 'object' || value === null) return String(value);
+    const action = value as Record<string, unknown>;
+    return typeof action['type'] === 'string' ? action['type'] : 'Ação';
+  }
+
+  ngOnDestroy(): void {
+    this.store.dispose();
+  }
+}

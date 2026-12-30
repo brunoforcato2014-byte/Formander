@@ -9,6 +9,7 @@ import {
 interface PhaseBindings {
   default(path: string): Promise<unknown>;
   ping(): string;
+  getFormatRegistry(): unknown;
   load_card_database(data: Uint8Array): number;
   initialize_multiplayer_host_game(
     deckData: unknown,
@@ -46,6 +47,7 @@ async function loadEngine(): Promise<PhaseBindings> {
     for (const name of [
       'default',
       'ping',
+      'getFormatRegistry',
       'load_card_database',
       'initialize_multiplayer_host_game',
       'submit_action',
@@ -97,6 +99,8 @@ async function run(command: EngineCommand): Promise<unknown> {
     case 'initialize':
       if (!engineMeta) throw new Error('Manifesto da engine ausente');
       return { ping: engine.ping(), ...engineMeta };
+    case 'getFormatRegistry':
+      return engine.getFormatRegistry();
     case 'loadCardDatabase':
       if (!(command.data instanceof Uint8Array) || command.data.byteLength === 0)
         throw new Error('Invalid card database');
@@ -138,8 +142,9 @@ async function run(command: EngineCommand): Promise<unknown> {
         throw new Error('Invalid action request');
       const result = engine.submit_action(command.playerId, command.action);
       if (typeof result === 'string') throw new Error(result);
-      if (!record(result) || result['status'] === 'rejected')
-        throw new Error('Phase rejected the action');
+      if (!record(result)) throw new Error('Invalid action response from Phase');
+      if (result['status'] === 'rejected')
+        throw new Error(`Phase rejected the action: ${JSON.stringify(result['rejection'] ?? {})}`);
       return result;
     }
     case 'getLegalActions': {
