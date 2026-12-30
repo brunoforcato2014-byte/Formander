@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — Engine Playground 02.2.1
+
+- Added conservative Smart Auto-Pass, manual Full Control, pause controls, turn and step limits, and Auto-Follow for the local diagnostic table.
+- Added a compact phase bar, selectable card instances, a contextual land action, and collapsible diagnostics.
+- Verified four mulligans, eight automatic passes to the first main phase, and a land play through the real Phase WASM in Chromium. Spell, mana, combat and restore projection coverage remain partial.
+
 ## Unreleased
 
 - Added a local Engine Playground with a reproducible 24-card Phase fixture, four diagnostic Commander decks, seat projections, legal-action controls and in-memory checkpoints.

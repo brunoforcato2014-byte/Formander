@@ -4,6 +4,7 @@
 **Nome:** Formander
 
 > Adendo de implementação: o Engine Playground local em `/playground` foi adicionado como ferramenta de validação parcial. A documentação e a evidência executada estão em `docs/engine/playground.md`. Os gates de multiplayer desta especificação permanecem independentes.
+> Etapa 02.2.1 parcial: o Playground local oferece Smart Auto-Pass conservador, Full Control, Auto-Follow e ação contextual de terreno. Mana, conjuração e combate ainda exigem evidência; o gate multiplayer segue NO-GO.
 **Público:** Bruno Forcato e seu grupo de amigos  
 **Formato inicial:** Commander casual, 4 lugares, partidas privadas, navegador mobile e desktop.
 

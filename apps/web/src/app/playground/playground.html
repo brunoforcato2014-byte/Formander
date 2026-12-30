@@ -86,28 +86,102 @@
     </section>
 
     @if (store.view()) {
+      <section class="play-controls" aria-label="Controle de prioridade">
+        <div class="mode-buttons">
+          <button
+            type="button"
+            [class.active]="!store.smartAutoPass()"
+            (click)="store.setSmartAutoPass(false)"
+          >
+            Full Control
+          </button>
+          <button
+            type="button"
+            [class.active]="store.smartAutoPass()"
+            (click)="store.setSmartAutoPass(true)"
+          >
+            Smart Auto-Pass
+          </button>
+          <button type="button" [disabled]="!store.autoRunning()" (click)="store.stopAutoPass()">
+            Parar agora
+          </button>
+          <button
+            type="button"
+            [disabled]="store.busy() || !store.smartAutoPass()"
+            (click)="store.runAutoPass()"
+          >
+            Continuar passes
+          </button>
+          @if (store.passAction(); as pass) {
+            <button
+              type="button"
+              class="primary-pass"
+              [disabled]="store.busy()"
+              (click)="store.submit(pass)"
+            >
+              Passar prioridade
+            </button>
+          }
+        </div>
+        <label class="follow-label"
+          ><input
+            type="checkbox"
+            [checked]="store.autoFollow()"
+            (change)="store.autoFollow.set($any($event.target).checked)"
+          />
+          Auto-Follow</label
+        >
+        <label class="limit-label"
+          >Limite
+          <input
+            type="number"
+            min="1"
+            max="100"
+            [value]="store.autoPassLimit()"
+            (change)="store.setAutoPassLimit(+$any($event.target).value)"
+        /></label>
+        <span class="auto-reason" role="status"
+          >{{ store.autoReason() }} · {{ store.automaticPasses() }} passes automáticos</span
+        >
+      </section>
       <section class="panel" aria-label="Mesa">
         <div class="section-title">
           <h2>Mesa projetada</h2>
           <span>Perspectiva P{{ store.selectedSeat() + 1 }}</span>
         </div>
-        <p>
-          Turno: {{ store.state()?.['turn_number'] ?? '—' }} · Fase:
-          {{ store.state()?.['phase'] ?? '—' }} · Ativo:
-          {{ store.state()?.['active_player'] | json }} · Prioridade:
-          {{ store.state()?.['priority_player'] | json }}
+        <p class="turn-banner">
+          Turno {{ store.state()?.['turn_number'] ?? '—' }} de P{{ (store.activeSeat() ?? -1) + 1 }}
+          ·
+          @if (store.prioritySeat() !== null) {
+            Prioridade de P{{ store.prioritySeat()! + 1 }}
+          } @else {
+            Decisão: {{ store.state()?.['waiting_for'] | json }}
+          }
         </p>
-        <p>Decisão pendente: {{ store.state()?.['waiting_for'] | json }}</p>
+        <nav class="phase-track" aria-label="Fases da engine">
+          @for (phase of phases; track phase[0]) {
+            <span [class.current]="store.state()?.['phase'] === phase[0]">{{ phase[1] }}</span>
+          }
+        </nav>
         <div class="seats">
           @for (player of store.players(); track $index) {
             <button
               type="button"
               class="seat"
               [class.selected]="store.selectedSeat() === $index"
+              [class.active-seat]="store.activeSeat() === $index"
+              [class.priority-seat]="store.prioritySeat() === $index"
+              [class.decision-seat]="store.responsibleSeat() === $index"
               [disabled]="store.busy()"
               (click)="store.selectSeat($index)"
             >
-              <strong>P{{ $index + 1 }}</strong
+              <strong
+                >P{{ $index + 1 }}
+                @if (store.prioritySeat() === $index) {
+                  · prioridade
+                } @else if (store.responsibleSeat() === $index) {
+                  · decisão
+                }</strong
               ><span>Vida {{ player['life'] ?? '—' }}</span
               ><small
                 >Mão {{ $any(player['hand'])?.length ?? '—' }} · Biblioteca
@@ -122,7 +196,11 @@
           <h2>Mão · P{{ store.selectedSeat() + 1 }}</h2>
           <div class="cards">
             @for (card of store.hand(); track card['id']) {
-              <app-card-tile [card]="card" />
+              <app-card-tile
+                [card]="card"
+                [selected]="store.selectedCardId() === card['id']"
+                (choose)="store.selectCard(card)"
+              />
             }
           </div>
         </section>
@@ -130,7 +208,11 @@
           <h2>Zona de comando</h2>
           <div class="cards">
             @for (card of store.commanders(); track card['id']) {
-              <app-card-tile [card]="card" />
+              <app-card-tile
+                [card]="card"
+                [selected]="store.selectedCardId() === card['id']"
+                (choose)="store.selectCard(card)"
+              />
             }
           </div>
         </section>
@@ -139,23 +221,55 @@
         <h2>Campo de batalha</h2>
         <div class="cards">
           @for (card of store.battlefield(); track card['id']) {
-            <app-card-tile [card]="card" />
+            <app-card-tile
+              [card]="card"
+              [selected]="store.selectedCardId() === card['id']"
+              (choose)="store.selectCard(card)"
+            />
           } @empty {
             <p>Nenhuma permanente.</p>
           }
         </div>
       </section>
+      @if (store.selectedCard(); as card) {
+        <section class="panel card-menu" aria-label="Ações da carta selecionada">
+          <h2>{{ card['name'] }} · instância #{{ card['id'] }}</h2>
+          <p>
+            Zona {{ card['zone'] }} · dono P{{ $any(card['owner']) + 1 }} · controlador P{{
+              $any(card['controller']) + 1
+            }}
+          </p>
+          <div class="control-row">
+            @for (action of store.cardActions(); track $index) {
+              <button
+                type="button"
+                [disabled]="store.busy()"
+                (click)="store.submitCardAction(action)"
+              >
+                {{ label(action) }}
+              </button>
+            }
+            @if (store.cardActions().length === 0) {
+              <span>Nenhuma ação desta carta está disponível agora.</span>
+            }
+          </div>
+          <details>
+            <summary>Inspecionar objeto projetado</summary>
+            <pre>{{ card | json }}</pre>
+          </details>
+        </section>
+      }
       <section class="panel">
         <h2>Stack</h2>
         <pre>{{ store.stack() | json }}</pre>
       </section>
       <div class="columns">
-        <section class="panel" aria-label="Ações legais">
-          <h2>Ações legais · P{{ store.selectedSeat() + 1 }}</h2>
+        <details class="panel" aria-label="Ações legais" [open]="store.prioritySeat() === null">
+          <summary>Ações legais · P{{ store.selectedSeat() + 1 }}</summary>
           <p>
             {{ store.legal()?.actions?.length ?? 0 }} ações devolvidas pela engine ·
-            {{ store.distinctActions().length }} opções distintas. Nenhuma ação é aplicada
-            automaticamente.
+            {{ store.distinctActions().length }} opções distintas. No Smart Auto-Pass, apenas a
+            passagem isolada de prioridade é automática.
           </p>
           <div class="actions">
             @for (action of store.distinctActions(); track $index) {
@@ -165,7 +279,7 @@
               </button>
             }
           </div>
-        </section>
+        </details>
         <details class="panel" aria-label="Projeção do jogador">
           <summary>Projeção autorizada · P{{ store.selectedSeat() + 1 }}</summary>
           <p>

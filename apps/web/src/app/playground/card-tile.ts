@@ -1,26 +1,61 @@
-import { Component, input } from '@angular/core';
+import { Component, input, output } from '@angular/core';
 
 @Component({
   selector: 'app-card-tile',
-  template: `<article class="card">
+  template: `<button
+    type="button"
+    class="card"
+    [class.tapped]="card()['tapped']"
+    [class.selected]="selected()"
+    (click)="choose.emit()"
+  >
     <strong>{{ card()['name'] ?? 'Carta sem nome' }}</strong
-    ><small>#{{ card()['id'] }} · {{ card()['zone'] }}</small
     ><span>{{ typeLabel() }}</span>
+    <small>#{{ card()['id'] }} · {{ card()['zone'] }}</small>
     @if (card()['tapped']) {
       <em>Virada</em>
     }
-  </article>`,
+  </button>`,
   styles: [
     `
       .card {
         display: grid;
-        gap: 4px;
-        min-width: 140px;
-        max-width: 230px;
-        padding: 9px;
-        background: #273747;
-        border: 1px solid #718092;
+        align-content: space-between;
+        gap: 8px;
+        width: 128px;
+        min-height: 172px;
+        padding: 12px;
+        text-align: left;
+        color: #f6f0e7;
+        background: linear-gradient(160deg, #3a302d, #1d292f 65%);
+        border: 2px solid #9b7158;
         border-radius: 8px;
+        cursor: pointer;
+      }
+      .card.selected {
+        outline: 3px solid #e6b780;
+      }
+      .card.tapped {
+        transform: rotate(4deg);
+      }
+      .card:hover {
+        border-color: #e6b780;
+      }
+      strong {
+        line-height: 1.2;
+      }
+      small {
+        font-size: 0.72rem;
+      }
+      span {
+        border-top: 1px solid #647078;
+        padding-top: 6px;
+      }
+      @media (max-width: 700px) {
+        .card {
+          width: 112px;
+          min-height: 151px;
+        }
       }
       small,
       span {
@@ -35,6 +70,8 @@ import { Component, input } from '@angular/core';
 })
 export class CardTile {
   readonly card = input.required<Record<string, unknown>>();
+  readonly selected = input(false);
+  readonly choose = output<void>();
 
   typeLabel(): string {
     const types = this.card()['card_types'];

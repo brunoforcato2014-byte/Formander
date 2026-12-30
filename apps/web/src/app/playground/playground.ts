@@ -15,6 +15,20 @@ export class Playground implements OnDestroy {
   readonly local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   seed = 42;
   firstPlayer = 0;
+  readonly phases = [
+    ['Untap', 'Desvirar'],
+    ['Upkeep', 'Manutenção'],
+    ['Draw', 'Compra'],
+    ['PreCombatMain', 'Principal 1'],
+    ['BeginCombat', 'Início combate'],
+    ['DeclareAttackers', 'Atacantes'],
+    ['DeclareBlockers', 'Bloqueadores'],
+    ['CombatDamage', 'Dano'],
+    ['EndCombat', 'Fim combate'],
+    ['PostCombatMain', 'Principal 2'],
+    ['End', 'Etapa final'],
+    ['Cleanup', 'Limpeza'],
+  ] as const;
 
   async file(event: Event, kind: 'catalog' | 'decks'): Promise<void> {
     const input = event.target as HTMLInputElement;

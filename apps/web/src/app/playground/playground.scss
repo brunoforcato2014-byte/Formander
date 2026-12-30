@@ -43,6 +43,52 @@ a {
   margin-bottom: 14px;
   min-width: 0;
 }
+.play-controls {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  margin-bottom: 12px;
+  background: #121c27;
+  border: 1px solid #bd7755;
+  border-radius: 10px;
+  box-shadow: 0 6px 20px #0008;
+}
+.mode-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.mode-buttons .active {
+  background: #e0a071;
+  color: #1b1b1b;
+}
+.primary-pass {
+  background: #db8a5e;
+  color: #201a18;
+  font-weight: 800;
+}
+.follow-label {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+.limit-label {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+.limit-label input {
+  width: 64px;
+}
+.auto-reason {
+  color: #e4c4a5;
+  font-size: 0.85rem;
+}
 .control-row {
   display: flex;
   flex-wrap: wrap;
@@ -107,6 +153,40 @@ input[type='number'] {
 .seat.selected {
   outline: 2px solid #f2b878;
 }
+.seat.active-seat {
+  border-color: #aab6c3;
+}
+.seat.priority-seat,
+.seat.decision-seat {
+  background: #4b302f;
+}
+.turn-banner {
+  color: #f5d2ae;
+  font-weight: 700;
+}
+.phase-track {
+  display: flex;
+  gap: 5px;
+  overflow-x: auto;
+  padding: 7px 0 13px;
+}
+.phase-track span {
+  flex: 0 0 auto;
+  padding: 6px 9px;
+  border: 1px solid #485667;
+  border-radius: 20px;
+  color: #b4bec8;
+  font-size: 0.75rem;
+}
+.phase-track .current {
+  background: #b66345;
+  border-color: #f1b388;
+  color: #fff;
+  font-weight: 700;
+}
+.card-menu {
+  border-color: #b77550;
+}
 .columns {
   display: grid;
   grid-template-columns: minmax(250px, 1fr) minmax(0, 1.4fr);
@@ -129,6 +209,10 @@ input[type='number'] {
   gap: 8px;
   max-height: 280px;
   overflow: auto;
+}
+.columns .cards {
+  flex-wrap: nowrap;
+  overflow-x: auto;
 }
 .actions small {
   white-space: normal;

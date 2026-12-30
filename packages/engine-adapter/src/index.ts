@@ -19,6 +19,9 @@ export interface EngineInfo {
 
 export interface LegalActions {
   actions: ReadonlyArray<{ type: string; [key: string]: unknown }>;
+  legalActionsByObject: Readonly<
+    Record<string, ReadonlyArray<{ type: string; [key: string]: unknown }>>
+  >;
 }
 
 export interface EnginePort {
@@ -260,7 +263,20 @@ export class WorkerEngineClient implements EnginePort {
     const value = await this.request({ type: "getLegalActions", playerId });
     if (!isRecord(value) || !Array.isArray(value["actions"]))
       throw new Error("Invalid legal actions response");
-    return { actions: value["actions"] as LegalActions["actions"] };
+    const byObject = value["legalActionsByObject"];
+    if (
+      !isRecord(byObject) ||
+      !Object.values(byObject).every(
+        (rows) =>
+          Array.isArray(rows) &&
+          rows.every((row) => isRecord(row) && typeof row["type"] === "string"),
+      )
+    )
+      throw new Error("Invalid object actions response");
+    return {
+      actions: value["actions"] as LegalActions["actions"],
+      legalActionsByObject: byObject as LegalActions["legalActionsByObject"],
+    };
   }
 
   async getPlayerView(playerId: number): Promise<Record<string, unknown>> {

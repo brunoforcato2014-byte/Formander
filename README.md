@@ -16,4 +16,4 @@ No deployment is configured or authorized. `apps/edge/wrangler.jsonc` contains p
 
 ## Local Engine Playground
 
-After preparing a compatible Phase WASM artifact, run `pnpm playground` and open `http://localhost:4200/playground`. Load the generated `build/playground/cards.json` and `decks.json` in the page. See [playground instructions](docs/engine/playground.md). The route is local-only and diagnostic; multiplayer remains NO-GO.
+After preparing a compatible Phase WASM artifact, run `pnpm playground` and open `http://localhost:4200/playground`. Load the generated `build/playground/cards.json` and `decks.json` in the page. The table offers Full Control, Smart Auto-Pass, Auto-Follow, and contextual land play. See [playground instructions](docs/engine/playground.md). The route is local-only and diagnostic; multiplayer remains NO-GO.
