@@ -1,13 +1,55 @@
-# Commander — Especificação de produto e arquitetura técnica
+# Formander — Especificação de produto e arquitetura técnica
 
-> **Adendo de arquitetura (Etapa 01.1):** a engine de longo prazo do Formander será código Rust próprio derivado do Phase, mantido pelo projeto, compilado para WebAssembly e executado no Web Worker do anfitrião. O submódulo Phase fixado permanece como origem e base de validação até haver evidência de build, Commander multiplayer, projeções privadas e restauração. A promoção da cópia derivada depende do [ADR 002](docs/adr/002-formander-engine.md) e do relatório de viabilidade. As referências abaixo ao Phase como engine direta descrevem a proposta inicial e permanecem como registro histórico.
-
-**Versão:** 0.1 • **Data:** 29/12/2026 • **Status:** proposta para implementação incremental  
-**Nome:** codinome Commander (nome comercial a definir)  
+**Versão:** 0.2 • **Data:** 30/12/2026 • **Status:** fundação e pipeline validados; viabilidade da engine em andamento (NO-GO para multiplayer)
+**Nome:** Formander
 **Público:** Bruno Forcato e seu grupo de amigos  
 **Formato inicial:** Commander casual, 4 lugares, partidas privadas, navegador mobile e desktop.
 
-> Este documento é a referência inicial do projeto. Deve entrar na raiz do repositório como `SPEC.md` ou em `docs/SPEC.md`. As decisões de arquitetura são propostas fundamentadas, não resultados de benchmarks. As interfaces e formatos de mensagens abaixo são contratos do nosso projeto, não APIs reais já verificadas do Phase. Antes de implementar, conferir o commit escolhido do upstream.
+> Referência de produto e arquitetura para o projeto Formander e para agentes de desenvolvimento. Esta revisão preserva os requisitos da v0.1, incorpora a decisão de manter uma engine Rust própria derivada do Phase e registra a auditoria do GitHub de 30/12/2026. O arquivo do repositório `SPEC.md` deve ser sincronizado com esta revisão em uma alteração revisável. As propostas de interfaces, metas e regras de produto não são provas de implementação. Em caso de divergência entre este retrato e o código, verificar o commit atual, os ADRs e as evidências do CI.
+
+## 0. Continuidade do projeto — ler primeiro
+
+**Próxima tarefa: Prompt 02.1 — Consolidação da Formander Engine e validação de Commander.** Não iniciar o multiplayer ainda. Não recriar o monorepo nem repetir a instalação de todas as ferramentas sem verificar o estado atual. A fundação é funcional como diagnóstico; o produto ainda não é jogável.
+
+| Referência | Estado confirmado na auditoria de 30/12/2026 |
+|---|---|
+| Repositório | [brunoforcato2014-byte/Formander](https://github.com/brunoforcato2014-byte/Formander), público; as partidas continuam privadas |
+| Branch padrão / desenvolvimento | `master` / `develop` |
+| Branch de trabalho | [`feature/formander-engine`](https://github.com/brunoforcato2014-byte/Formander/tree/feature/formander-engine) |
+| HEAD auditado | [`11fe1433093e2701eeda0bd0c0546f1894ba7855`](https://github.com/brunoforcato2014-byte/Formander/commit/11fe1433093e2701eeda0bd0c0546f1894ba7855), atualização de documentação |
+| Commit efetivamente testado pelo pipeline de engine | `907329859a0c300ef0859c29ed7b449f595cf0e0` |
+| Phase de referência | `vendor/phase`, revisão `9de77673d732be407e80cacb187ed195abd94abc`, versão 0.153.0 |
+| CI de engine | [Run 52747247923](https://github.com/brunoforcato2014-byte/Formander/actions/runs/52747247923): quatro jobs aprovados; duração total 24m19s |
+| Decisão técnica vigente | [ADR-002](https://github.com/brunoforcato2014-byte/Formander/blob/feature/formander-engine/docs/adr/002-formander-engine.md): engine Rust própria, derivada após validação |
+| Gate vigente | [Relatório de viabilidade](https://github.com/brunoforcato2014-byte/Formander/blob/feature/formander-engine/docs/engine/feasibility-report.md): NO-GO para gameplay multiplayer |
+
+### 0.1 O que já foi entregue
+- Fundação: monorepo pnpm, Angular standalone, Worker Cloudflare local, Durable Object SQLite com WebSocket de diagnóstico, endpoints health/version, GitHub Actions, documentação, lockfile e submodule fixado.
+- Adaptador host-only `packages/engine-adapter/src/index.ts` e `WorkerEngineClient`; worker dedicado com fila de comandos, IDs, timeout, carregamento dos bindings e verificações básicas. A interface e operações existem, mas só a inicialização/ping foi validada em navegador.
+- CI corrigido para `master`/`develop` (CI geral) e `feature/formander-engine` (pipeline de engine); proxy de API local, validação de origem do WebSocket de diagnóstico; nenhuma autenticação de sala definitiva.
+- Pipeline de engine com Ubuntu 24.04, cache Cargo/wasm-bindgen, concurrency, jobs `rust-tests`, `wasm-dev`, `wasm-prod`, `browser`, artefatos versionados por manifesto e build apenas do `engine-wasm`. O draft não é compilado nesse pipeline. O ganho efetivo do cache em builds quentes ainda não foi medido.
+- Build Rust e WASM dev/release aprovado; Angular e Playwright aprovados com o artefato **de desenvolvimento**. O build release foi gerado, mas ainda não testado no browser.
+- Não há versão Rust própria importada em `packages/engine` ainda. O runtime continua usando o Phase fixado. Nenhum deploy ou recurso Cloudflare adicional foi autorizado nesta etapa.
+
+### 0.2 Evidências de regras e lacunas
+| Cenário | Evidência atual | Situação |
+|---|---|---|
+| Quatro assentos distintos e 40 de vida | Probe Rust com `GameScenario::new_with_format(FormatConfig::commander(), 4, 42)` | Aprovado em fixture sintética, não partida real |
+| Prioridade e checkpoint | Passagem de prioridade, captura `PersistedGameState`, restauração e continuação | Básico aprovado; R04/R24 completos pendentes |
+| Privacidade da mão | Carta sentinela em P1, ausente nas projeções dos três demais assentos, presente na do dono | Básico aprovado; biblioteca, logs, choices e payload WASM pendentes |
+| Aether Gale | Teste original `aether_gale_returns_every_target_after_commander_replacement_choices` | Aprovado; não substitui R05/R15/R26 |
+| WASM em Chromium | `tests/e2e/engine-wasm.spec.ts`: carregamento real no Web Worker, ping e versão | Aprovado com wasm-dev; nenhuma partida inicializada |
+| R03/R04/R05/R13/R15/R16/R19/R20/R24/R26 | Matriz crítica de mulligan, prioridade, pilha, combate, privacidade, comandantes, concessão e restore | Parcial ou não executado; ver seção 12 |
+| Android/Poco, latência, memória, decks da turma | Não medidos/validados | Pendente |
+
+### 0.3 Próxima conversa / Prompt 02.1
+Usar esta revisão e a branch de trabalho como ponto de partida. Primeiro conferir se houve novos commits ou execuções. O objetivo é fechar os testes críticos (não apenas ping), amadurecer a fronteira TypeScript/WASM, validar o release e, somente após o gate, incorporar a engine Rust ao monorepo sob nossa manutenção. O plano detalhado e as condições de aceite estão na seção 13. Preservar os resultados anteriores e não declarar uma funcionalidade aprovada sem evidência. Não fazer merge em `master`, deploy, novas despesas ou criar repositório remoto sem autorização.
+
+### 0.4 Histórico de revisões
+| Versão | Data | Mudança |
+|---|---|---|
+| 0.1 | 29/12/2026 | Proposta original: produto, regras, arquitetura host WASM/relay e matriz de testes |
+| 0.2 | 30/12/2026 | Nome Formander, engine própria derivada do Phase, fundação existente, resultados de CI, métricas de build e roteiro 02.1 |
 
 ---
 
@@ -15,7 +57,7 @@
 
 Um cliente web privado para jogar Commander com amigos, com interface própria, leve, confortável no celular e regras automatizadas. A referência de experiência é a conveniência de uma mesa virtual com foco no jogador, ações rápidas, navegação entre oponentes e quatro lugares. Não recriar o código, a interface visual exata, os modelos, os assets, o protocolo ou a lógica proprietária do Manafold; nenhuma engenharia reversa, extração de bundles ou scraping do jogo.
 
-A base técnica será o projeto open source [Phase](https://github.com/phase-rs/phase), aproveitando a engine de regras, o parser de habilidades, a base de cartas e, posteriormente, os bots. O frontend e o transporte serão nossos, sem depender do cliente React do Phase. O Phase publica uma versão web que já foi experimentada pelo Bruno e funcionou bem na experiência inicial; isso não prova, por si só, cobertura de todas as cartas ou recuperação de uma mesa de quatro jogadores.
+A base técnica será a **Formander Engine**, uma versão própria em Rust derivada do projeto open source [Phase](https://github.com/phase-rs/phase), aproveitando a engine de regras, o parser de habilidades, a base de cartas e, posteriormente, os bots. Até a aprovação dos testes de viabilidade, utilizamos o Phase original fixado como referência executável; a cópia mantida por nós ainda não foi criada. O frontend e o transporte serão nossos, sem depender do cliente React do Phase. O Phase publica uma versão web que já foi experimentada pelo Bruno e funcionou bem na experiência inicial; isso não prova, por si só, cobertura de todas as cartas ou recuperação de uma mesa de quatro jogadores.
 
 ### Princípios
 - **Commander primeiro:** não diluir o projeto tentando suportar todos os formatos.
@@ -24,7 +66,7 @@ A base técnica será o projeto open source [Phase](https://github.com/phase-rs/
 - **Quase zero infraestrutura ociosa:** executar a engine WASM no anfitrião; Cloudflare para autenticação simples, salas, sincronização e persistência seletiva.
 - **Jogar com amigos, não competir por ranking:** explicitar o modelo de confiança do anfitrião.
 - **Sem automação falsa:** carta não suportada deve ser sinalizada, nunca funcionar silenciosamente pela metade.
-- **Evolução sem reescrever o upstream:** manter ligação com Phase, versionar mudanças e reaproveitar correções.
+- **Autonomia sem reescrever o motor:** manter código Rust próprio derivado do Phase após o gate, preservar proveniência e licenças e incorporar correções upstream seletivamente; não depender de atualizações da branch principal do Phase.
 - **Começar pequeno, expandir conscientemente:** toda feature precisa demonstrar que melhora a partida.
 
 ### Definição do produto
@@ -82,7 +124,7 @@ Estes capítulos da Comprehensive Rules são índices de estudo (confirmar numer
 
 ---
 
-## 3. Arquitetura proposta (ADR-001)
+## 3. Arquitetura definida (ADR-001 e ADR-002)
 
 ### 3.1 Diagrama
 
@@ -105,7 +147,7 @@ Estes capítulos da Comprehensive Rules são índices de estudo (confirmar numer
      | Anfitrião           |       | Jogador B          |    | Jogadores C e D  |
      | Angular             |       | Angular renderer   |    | Angular renderer |
      | Web Worker + WASM   |       | projeção privada   |    | projeção privada |
-     | Phase + state real  |       | comandos de ação   |    | comandos de ação |
+     | Engine + state real |       | comandos de ação   |    | comandos de ação |
      | IndexedDB checkpoint|       +--------------------+    +------------------+
      +---------------------+
             |
@@ -123,11 +165,11 @@ O anfitrião executa a engine no navegador, sendo a fonte autoritativa das regra
 |---|---|
 | Frontend | Angular standalone, TypeScript strict, Signals para estados derivados, RxJS para eventos/rede, SCSS/CSS Grid/Flex |
 | Mesa | HTML/CSS 2D, componentes próprios; sem canvas/Three.js/PixiJS obrigatório. Só adicionar renderer especializado se profiling comprovar benefício |
-| Motor | Rust Phase compilado para WebAssembly, glue wasm-bindgen, execução em Web Worker dedicado |
+| Motor | Formander Engine em Rust derivada do Phase (ainda usando o upstream fixado), compilada para WebAssembly com wasm-bindgen, execução em Web Worker dedicado |
 | Rede | WSS via DO SQLite, API Hibernation, um objeto por roomId; sem polling contínuo |
 | REST | Worker TypeScript, API versionada /api/v1, autenticação e autorização no servidor |
 | Persistência | IndexedDB no host para jogo; DO storage para sala e metadados; D1 para perfis e decks persistentes; R2 opcional para arquivos grandes versionados |
-| Build | Node LTS suportado pela versão Angular escolhida, pnpm/npm lockfile, Rust toolchain e wasm-bindgen pinados ao Phase, Wrangler para Cloudflare |
+| Build | Node compatível com Angular e toolchain da engine (CI de engine: 24.22.1), pnpm 11.25.0 com lockfile, Rust nightly-2026-11-19 e wasm-bindgen-cli 0.2.121 fixados, Wrangler para Cloudflare; revalidar ao atualizar |
 | Deploy | PWA em Workers Static Assets ou Pages (escolher no resultado da PoC); Worker/DO pela configuração IaC do repositório |
 | Testes | Rust upstream + cenários adicionais; Vitest ou runner Angular; Playwright para quatro contextos, mobile e falhas de rede |
 
@@ -145,35 +187,39 @@ O host pode inspecionar a memória completa e trapacear, mesmo que sua interface
 
 ---
 
-## 4. Phase: aquisição, limites e estratégia de upstream (ADR-002)
+## 4. Formander Engine: derivação do Phase, limites e estratégia de upstream (ADR-002)
 
 O Phase tem partes separadas. O README documenta `engine` (regras, parser, cartas), `phase-ai`, `engine-wasm`, `server-core`, `phase-server` e adaptadores frontend. No commit selecionado confirmar nomes/path e contratos reais; houve mudanças de parser/AST no histórico. A licença do repositório aparece como MIT e Apache-2.0; conferir cada crate, asset, dependências e notificações de distribuição. A licença do código não transfere direitos sobre cartas/ilustrações ou marcas de terceiros.
 
 ### Procedimento obrigatório
-1. Fork privado ou repositório upstream vinculado como submodule com hash fixo (preferir submodule de fork para patches). Documentar `PHASE_COMMIT`, `Cargo.lock`, ferramenta Rust, wasm-bindgen e scripts de geração.
+1. O Phase original permanece em `vendor/phase` como submodule com hash fixo até aprovação do gate de viabilidade. Após aprovação, preferir importação vendorizada com proveniência rastreável ou Git subtree em `packages/engine`, sob manutenção do Formander. Registrar revisão de origem, licenças, `Cargo.lock`, toolchain, wasm-bindgen e scripts; manter uma única árvore ativa. Não criar fork remoto sem autorização.
 2. Ler README, CONTRIBUTING, guia de contribuição com IA, documentação de arquitetura e arquivos de instruções do repositório antes de tocar motor.
-3. Compilar o upstream original e rodar os testes indicados por ele antes de criar patches. Em Windows, usar WSL2 se scripts Bash/Rust exigirem; não presumir que versão de Node 18 é suficiente.
+3. Compilação original e primeiros testes já passaram no GitHub Actions (Ubuntu 24.04). Continuar a suíte de regressão antes de importar o código próprio. O ambiente Windows registrado carece de Rust/Cargo/rustup/wasm-bindgen e WSL Ubuntu; usar o CI como alternativa ou preparar ambiente local autorizado.
 4. Gerar módulos e base com scripts oficiais do commit (ex.: `scripts/gen-card-data.sh`, `scripts/build-wasm.sh`; confirmar existência). Evitar portar manualmente o Rust para TS.
 5. Identificar API de inicialização, ação legal, estado, projeção por jogador, persistência, dados de catálogo, tokens, múltiplos jogadores e IA. Registrar as assinaturas **reais** em `docs/phase-integration.md`.
 6. Projetar nosso **EnginePort** fino e testável. Reutilizar algoritmos e tipos existentes; não copiar o visual do cliente upstream. Caso adaptadores existentes contenham lógica aproveitável, preservar licenças e adaptar sem acoplamento React.
 7. Não considerar uma carta suportada simplesmente porque está na lista de 34 mil+ registros. O Phase informa que há milhares ainda não implementadas. Verificar cobertura, ações e resultado em execução, inclusive multiplayer.
-8. Atualizações upstream entram numa branch de integração, com diff de cobertura, testes e migração de dados. Nunca atualizar a engine enquanto uma partida está ativa.
+8. Atualizações upstream são seletivas e entram numa branch de integração, com diff de cobertura, testes e migração de dados. Versionar a engine própria independentemente e registrar o commit de origem; nunca atualizar enquanto uma partida está ativa.
 9. Patches próprios pequenos e isolados; contribuir correções genéricas ao upstream conforme instruções do projeto quando autorizado. Não abrir PRs externos automaticamente.
 
-### Contrato de integração (conceitual)
+### Contrato de integração (implementação atual e evolução prevista)
+O `EnginePort` abaixo reflete as operações existentes em `packages/engine-adapter/src/index.ts` no commit auditado; os tipos ainda são provisórios. Não confundir com as assinaturas dos bindings Rust. A implementação `WorkerEngineClient` usa protocolo v1, comandos correlacionados por ID, fila no worker e timeout.
+
 ```ts
-// Esboço nosso, não as assinaturas atuais do Phase.
 interface EnginePort {
-  initialize(config: MatchConfig): Promise<void>;
-  getLegalActions(playerId: string): Promise<LegalAction[]>;
-  submit(action: EngineAction): Promise<ActionOutcome>;
-  getView(viewerId: string): Promise<PlayerView>;
-  serializeCheckpoint(): Promise<Uint8Array>;
-  restoreCheckpoint(bytes: Uint8Array): Promise<void>;
-  getTerminalResult(): Promise<GameResult | null>;
+  initialize(): Promise<EngineInfo>;
+  loadCardDatabase(data: Uint8Array): Promise<number>;
+  createGame(config: GameConfig): Promise<unknown>;
+  submitAction(playerId: number, action: { type: string; [key: string]: unknown }): Promise<unknown>;
+  getLegalActions(playerId: number): Promise<LegalActions>;
+  getPlayerView(playerId: number): Promise<Record<string, unknown>>;
+  serialize(): Promise<string>;
+  restore(checkpoint: string): Promise<void>;
   dispose(): Promise<void>;
 }
 ```
+
+Na etapa 02.1, validar os bindings reais e refinar tipos e respostas de erro. O timeout do cliente não garante cancelamento de ação já enfileirada: uma ação expirada pode ter sido aplicada. Tratar resultado indeterminado com reconsulta/reconciliação e impedir retries cegos de mutações. Validar falhas de restauração, respostas rejeitadas, assentos, seeds, schemas e payloads antes de expor o contrato ao transporte. Serialização completa e comandos host-only nunca são APIs de convidados. Não tratar `Record<string, unknown>` como schema seguro.
 
 - A interface vive em pacote compartilhado; implementação WASM roda no worker dedicado.
 - Se o Phase já retornar estado mascarado, reutilizar e testar seu mecanismo, incluindo logs, escolhas, replays e snapshots. **Se não conseguir produzir projeções privadas corretas para todos os assentos, bloquear o release.**
@@ -352,7 +398,7 @@ MTGJSON/Oracle/rulings e legalidade versionados
         ativação apenas para novos matches
 ```
 
-Artefatos (nomes propostos): `manifest.json`, `engine.wasm`, bindings, `catalog-index.json` ou shards, `engine-card-data` no formato upstream, `coverage.json`, `legality.json`, `ruleset.json`, `printing-map.json` e metadados de origem. O manifesto inclui versão de app, protocolo, commit do Phase, data/hash de dados, engine ABI, ruleset, algoritmo de hash e tamanho. Artefatos usam URL imutável/versionada; a versão ativa é um ponteiro atualizado atomicamente após testes. Cache da PWA nunca mistura WASM de uma versão com dados de outra.
+Artefatos (nomes propostos): `manifest.json`, `engine.wasm`, bindings, `catalog-index.json` ou shards, `engine-card-data` no formato upstream, `coverage.json`, `legality.json`, `ruleset.json`, `printing-map.json` e metadados de origem. O manifesto inclui versão de app, protocolo, versão da Formander Engine e commit de origem Phase, data/hash de dados, engine ABI, ruleset, algoritmo de hash e tamanho. Artefatos usam URL imutável/versionada; a versão ativa é um ponteiro atualizado atomicamente após testes. Cache da PWA nunca mistura WASM de uma versão com dados de outra.
 
 Processo:
 1. Executar pipeline local/CI manual inicialmente; depois, agendar verificação de fonte (não download repetido sem mudanças). Detectar sets novos, erratas Oracle, bans/unbans, mudanças de bracket/rulings.
@@ -574,7 +620,20 @@ Ambiente principal de teste: PC do Bruno (Ryzen 5 5600GT, RTX 2060 SUPER, 16 GB 
 
 Dois perfis: guest (renderiza e recebe projeções) e host (roda engine e catálogo). Medir separadamente. Performance de render não é igual a tempo de engine; usar DevTools, timeline de worker, custom performance marks e amostras de memória onde browser suporta; nenhuma meta declarada como atingida antes do teste.
 
-### 11.2 Otimizações
+### 11.2 Métricas de build verificadas em 30/12/2026
+Fonte: [run 52747247923](https://github.com/brunoforcato2014-byte/Formander/actions/runs/52747247923) e [relatório de viabilidade](https://github.com/brunoforcato2014-byte/Formander/blob/feature/formander-engine/docs/engine/feasibility-report.md).
+
+| Perfil / artefato | Bytes WASM | MiB WASM | Bytes JS | Memória WASM inicial | Tempo de build |
+|---|---:|---:|---:|---:|---:|
+| wasm-dev isolado | 247.153.694 | 235,70 | 95.869 | 416 páginas (26 MiB) | 18m41s |
+| release isolado | 64.833.876 | 61,83 | 119.545 | 373 páginas (23,31 MiB) | 21m58s |
+
+- Build conjunto anterior: 26m24s, engine aproximadamente 236 MiB e draft 56 MiB; falhou depois na instalação do Chromium pelo Playwright 1.58.2 em Ubuntu 26.04, não no build da engine.
+- Release reduziu o WASM bruto em aproximadamente 73,8%. Artefatos ZIP publicados no run aprovado: dev 42.360.441 bytes (~40,40 MiB), release 19.366.420 bytes (~18,47 MiB). Retenção configurada de 7 dias. ZIP não equivale a transferência HTTP, memória do processo ou tempo de inicialização.
+- Os tempos são de builds frios por perfil, sem setup de ferramentas; os jobs rodaram em paralelo. Cache está configurado, ainda sem medição de ganho quente. Build dev inclui informações de debug; release usa otimização por tamanho, LTO, uma unidade de codegen e stripping, conforme relatório do repositório.
+- O release de 61,83 MiB ainda exige investigação para distribuição mobile: medir compressão HTTP, download frio/quente, tempo de compilação/instanciação e pico de memória. Verificar stack guard e equivalência funcional de qualquer otimização; não remover regras para diminuir o binário. A memória linear inicial não representa consumo total. Validar hospedagem e limites de artefatos antes de escolher Static Assets/Pages/R2, sem provisionamento não autorizado.
+
+### 11.3 Otimizações
 - Separar chunk do host/WASM, lazy load quando anfitrião for criar/iniciar. Guests não baixam motor integral sem motivo.
 - Web Worker de engine sem DOM, comunicar mensagens estruturadas e Transferable quando suportado; deserialização e projeção fora da renderização quente.
 - Catálogo de busca indexado e compacto; cache versionado (IndexedDB/Cache Storage). Carregar visualizações em tamanho adequado, lazy loading de imagens, LRU e fallback textual. Não cachear coleção inteira de arte sem permissão ou necessidade.
@@ -583,7 +642,7 @@ Dois perfis: guest (renderiza e recebe projeções) e host (roda engine e catál
 - Não bloquear interação esperando resolução de animação. Cancelar tarefas de rede e workers ao sair, limitar timers e listas.
 - Auto pass não gerar milhares de mensagens por turno; agrupar somente transições já validadas e que não suprimam decisões de outros assentos.
 
-### 11.3 Custos Cloudflare
+### 11.4 Custos Cloudflare
 A conta Workers Paid já existente é a base. Não contratar Container para a primeira fase. DO hibernável permite conservar sockets sem cobrar a duração ociosa nas condições da plataforma. A tarifa de requests aplica uma razão 20:1 a mensagens WebSocket recebidas para cobrança de requests (ver documentação atual); outras métricas, armazenamento, alarms, D1/R2 e tráfego/requests elegíveis têm regras próprias.
 
 Estimativa ilustrativa de volume (não de fatura): 20 sessões/mês × 400 ações comprometidas por sessão × (intenção + commit) = 16.000 mensagens inbound de gameplay ao DO, antes de ACK/reconnect, lobby, heartbeats, REST, erros, bots e outras operações. A cobrança de requests de WS para este recorte tende a ser 800 equivalentes antes de agregação/regras de cobrança. **Não extrapolar isso para custo total**: medir atividade, uso compartilhado da conta e storage. Não afirmar gratuidade absoluta. A franquia e tarifas podem mudar; consultar [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/) e [DO pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/).
@@ -685,7 +744,8 @@ Estrutura proposta (ajustar ao monorepo existente se houver, sem introduzir Nx p
   README.md
   AGENTS.md
   docs/
-    adr/                    # escolhas e justificativas
+    adr/                    # ADR-001 fundação; ADR-002 engine própria
+    engine/                 # architecture, dependency-map, upstream-inventory, feasibility-report
     phase-integration.md    # APIs reais do commit escolhido
     rules-coverage.md       # evidência de cenários e limitações
     protocol.md
@@ -696,17 +756,21 @@ Estrutura proposta (ajustar ao monorepo existente se houver, sem introduzir Nx p
     edge/                   # Worker, REST, Room DO
   packages/
     domain/                 # schemas, tipos de config/identity/view
-    engine-adapter/         # EnginePort + host worker + bindings
+    engine/                 # futura árvore Rust própria; NÃO criada até aprovação
+    engine-adapter/         # EnginePort + WorkerEngineClient; worker em apps/web
     transport/              # interface relay + local test adapter
     card-catalog/           # import/index/resolve/coverage
     test-fixtures/          # dados sintéticos e testes de integração
   vendor/
-    phase/                  # fork/submodule;
+    phase/                  # submodule fixado; temporário até gate e importação própria
   scripts/
-    phase-build/            # wrapper pinado de scripts upstream
+    setup/                  # verificação de ambiente
+    phase-build/            # build isolado wasm-dev/release e manifesto
+    engine-build/           # testes Rust contra o upstream fixado
     catalog-sync/
     coverage/
   tests/
+    engine/                 # probes Rust e futuros cenários críticos
     e2e/
     rules/
     load/
@@ -716,44 +780,86 @@ Estrutura proposta (ajustar ao monorepo existente se houver, sem introduzir Nx p
 
 No frontend, separar features (`home`, `decks`, `lobby`, `match`, `results`) de shared UI e state, motor, transporte. Angular stores/services devem ser independentes dos templates. No backend, separar auth, routing, room-domain, persistence e protocol. Não criar um service com tudo ou espalhar regra de jogo nos componentes.
 
-### Etapa 0 — investigação antes de construir produto
-- [ ] Pin do commit Phase, licenças, ferramentas/reprodução do build.
-- [ ] Inventariar APIs atuais WASM, resposta legal actions, estado mascarado por assento, serialize/restore e multiplayer Commander.
-- [ ] Criar harness local de engine no browser via worker com UI textual mínima; quatro assentos (podem ser controlados por harness).
-- [ ] Criar turno, mulligan, spell/target/trigger/combate, dois comandantes, saída de jogador, terminal e save/restore; verificar R03/R04/R05/R15/R16/R20/R24/R26.
-- [ ] Medir tempo, memória e tamanho de dados/engine (PC e Poco). Testar host Android suspenso; relatar limitações.
-- [ ] Verificar alguns decks do grupo; gerar coverage report por carta. Não usar número global de catálogo como prova.
-- [ ] Decisão GO/NO-GO registrada no ADR: se motor não suporta quatro players, projeção ou checkpoint, avaliar patch upstream pequeno; se amplo, pesquisar alternativa permissiva (XMage/Argentum/Forge conforme licença e compatibilidade) ou server fallback; não partir cegamente.
+### Numeração das entregas
+Os prompts de trabalho usam a numeração abaixo; ela detalha as fases originais da v0.1 sem mudar o escopo de produto. A antiga Etapa 0 (prova técnica) corresponde aos prompts 01, 02 e 02.1; a antiga Etapa 1 (relay/lobby) começa no prompt 03. Não confundir números de prompt com prioridades P0–P3.
 
-### Etapa 1 — relay e lobby vertical slice
-- [ ] Worker/DO em ambiente local, envelope tipado, auth simples + convite, 4 lugares, ready, host lease, seq, start.
-- [ ] Testar 4 contextos e fluxo fim-a-fim com engine adapter local sem visual final.
-- [ ] Implementar snapshots projetados/re-sync, persistência do host, idempotência e políticas de falha.
+| Prompt | Entrega | Estado em 30/12/2026 |
+|---|---|---|
+| 01 | Fundação, monorepo, GitHub e infraestrutura local | Estrutura aprovada |
+| 02 | Investigação do Phase, adaptador e CI de engine; correção emergencial de pipeline | Build e smoke test aprovados; regras parcialmente testadas |
+| **02.1** | **Consolidação da Formander Engine** | **Próximo; NO-GO para multiplayer** |
+| 03 | Relay, lobby, multiplayer e reconexão | Bloqueado pelo gate 02.1 |
+| 04 | Catálogo e decks | Planejado |
+| 05 | Mesa Commander e cliente jogável | Planejado |
+| 06 | Identidade visual e usabilidade mobile | Planejado |
+| 07 | Estabilidade, beta e deploy autorizado | Planejado |
+| Futuro | Bots, perfil avançado, replay e expansões | Fora do MVP |
+
+### Prompt 01/02 — evidências já obtidas
+- [x] Pin do commit Phase e inventário inicial de APIs; licenciamento detalhado ainda requer revisão.
+- [x] Fundação Angular/Cloudflare e diagnóstico local; sem lobby real.
+- [x] Compilação Rust e testes selecionados em Linux CI; builds WASM dev e release isolados.
+- [x] Web Worker e adaptador TypeScript; teste Chromium de inicialização/ping dev.
+- [x] Quatro assentos e 40 vida em fixture Rust, privacidade de uma mão e checkpoint básico.
+- [x] CI com Ubuntu 24.04, cache, artefatos e jobs separados; resultados de run 52747247923.
+- [ ] Partida real de quatro jogadores via Web Worker, matriz crítica completa, cobertura de decks e medições runtime/mobile.
+- [ ] Engine própria importada em `packages/engine`; bloqueada pelo gate de viabilidade.
+
+### Prompt 02.1 — consolidação e validação de Commander (próxima tarefa)
+Trabalhar sobre `feature/formander-engine`, preservando o histórico. Ler `SPEC.md`, `AGENTS.md`, ADR-002, documentação da engine, scripts, testes e CI. Conferir o HEAD atual e os resultados mais recentes. Se o SPEC do GitHub ainda estiver desatualizado, sincronizar esta revisão preservando decisões e eventuais mudanças posteriores comprovadas. Não recriar o ambiente, alterar o upstream ou iniciar o lobby sem necessidade.
+
+**A. Harness real e testes de regras**
+- Usar as APIs efetivamente exportadas do commit fixado, carregar uma base de cartas autorizada/reproduzível e criar partida de quatro assentos com decks de teste válidos. Fixtures sintéticas são úteis em Rust, mas não substituem a inicialização real pelo binding WASM. Registrar seed, ruleset e origem dos dados.
+- Completar os cenários R03, R04, R05, R13, R15, R16, R19, R20, R24 e R26 da seção 12, com expectativas independentes baseadas nas CR fixadas. Priorizar testes upstream reaproveitáveis e adicionar regressões próprias. Incluir mulligan, prioridade sequencial, instantânea/counterspell, combate contra defensores distintos, commander tax e escolhas de zona, dano de comandante mesmo com troca de controle, concessão durante resolução, efeitos multioponente, terminal e continuidade após eliminação.
+- Criar E2E real que execute o fluxo `loadCardDatabase → createGame → getLegalActions/getPlayerView → submitAction → serialize/restore → continuar`, através do EnginePort e Web Worker, com quatro assentos. Pode ser harness de diagnóstico sem UI final; não fabricar ações, sucesso ou snapshots.
+
+**B. Privacidade, checkpoints e contrato**
+- Inspecionar os quatro payloads serializados do binding real, inclusive mãos, biblioteca/ordem, IDs de objetos ocultos, escolhas privadas, legal actions, logs e erros. Usar marcadores conhecidos e verificar tanto ausência nos não autorizados quanto presença quando autorizados. Não exportar estado completo para convidados.
+- Round-trip com escolha privada, trigger ou busca pendente: destruir instância, restaurar, comparar estado autoritativo, próxima ação, projeções e continuar sem duplicar custos/efeitos. Verificar incompatibilidade de versão e erro de restore.
+- Refinar schemas TypeScript e validação de fronteira; testar timeout de comando mutante, falhas de worker, duplicação e resposta fora de ordem. Não repetir automaticamente ação de resultado incerto. Manter a engine no worker do host e a UI livre de regras duplicadas.
+
+**C. Build, produção e desempenho**
+- Preservar CI e caches já funcionais. Testar o artefato `release` no Chromium, além de dev, com manifesto verificado e teste real de ações. Evitar reexecutar builds caros sem necessidade; separar build de testes e reutilizar artefatos válidos por revisão/perfil. Não declarar o CI geral aprovado sem execução; verificar também lint/typecheck/test e E2E de diagnóstico.
+- Medir WASM/JS e dados, transferência HTTP real (com compressão), cold/warm start, tempo de ações, memória do host e diferença host/guest. Registrar hardware, ambiente e método. Investigar 61,83 MiB do release e reduzir somente com regressões comprovadas; não remover dependências essenciais. Testar PC e Poco X7 Pro quando disponíveis; indisponibilidade de Android deve ser registrada, não simulada como medição real.
+- Confirmar cobertura de decks do grupo quando houver listas; não afirmar compatibilidade de todas as cartas. Se listas não forem fornecidas, documentar a lacuna e usar decks de teste explicitamente identificados.
+
+**D. Gate e derivação própria**
+- GO técnico para derivar somente com build Rust/WASM reproduzível, partida de quatro assentos e ações reais, cenários críticos aprovados, privacidade por assento e restore pendente comprovados. GO condicional apenas para lacunas delimitadas não bloqueantes, com plano e evidências; não liberar multiplayer se algum requisito crítico faltar. NO-GO se evidências críticas ausentes, vazamento ou problema estrutural.
+- Após GO, importar a revisão aprovada para `packages/engine` com proveniência rastreável (vendorização ou Git subtree), licenças e avisos; manter versionamento próprio e integração fina TypeScript. Não criar fork remoto sem autorização. Manter uma única árvore ativa após os testes de regressão passarem; não remover o submodule antes de confirmar equivalência. Retirar React/draft/outros módulos apenas após análise das dependências e testes. Não fazer renomeação global cega.
+- Executar novamente regressões e builds da versão derivada antes de liberar Prompt 03. Se não houver GO, manter submodule fixado e documentar próximo passo; não partir automaticamente para reescrita TypeScript ou servidor dedicado.
+
+**Aceite da etapa:** evidências rastreáveis por cenário/commit/run, resultados explícitos (aprovado, falhou, parcial, não executado), contrato funcional em navegador, privacidade e recuperação verificadas, relatório de riscos/medições, decisão GO/NO-GO e regressões da versão própria caso derivada. Métricas mobile e cobertura dos decks não disponíveis permanecem gates para beta/uso real, com escopo de eventual GO de laboratório explicitado. Não fazer merge automático em master nem deploy.
+
+Atualizar `docs/engine/feasibility-report.md`, `docs/rules-coverage.md`, `docs/phase-integration.md`, ADR-002, SPEC.md, ROADMAP.md e CHANGELOG.md. Eliminar contradições de documentação (ex.: `rules-coverage.md` ainda dizia que nenhum teste havia sido executado em auditoria anterior). Entregar comandos de reprodução e lista de pendências verificáveis, sem inventar métricas.
+
+### Prompt 03 — relay e lobby vertical slice (após gate)
+- [ ] Worker/DO local, envelope tipado, auth simples + convite, quatro lugares, ready, host lease, seq, start.
+- [ ] Testar quatro contextos e fluxo fim-a-fim com engine adapter real sem visual final.
+- [ ] Implementar snapshots projetados/re-sync, persistência do host em IndexedDB, idempotência e políticas de falha. Validar ausência de vazamento no transporte, inclusive reconnect.
+
+### Prompt 04 — cartas e decks
 - [ ] Deck import texto e validação para iniciar P1; separar Oracle ID/printing e coverage. Arte e deck builder continuam simples.
+- [ ] Versionar catálogo, suporte de cartas, ban list e rulesets. Priorizar decks do grupo; bloquear carta/choice incompatível, nunca aceitar efeito silenciosamente.
 
-### Etapa 2 — cliente jogável mobile
-- [ ] Wireframe próprio em Angular responsivo, com fixture sintética (não simular regras inexistentes nem vendê-la como jogo).
-- [ ] Integrar views e legalActions; mão, battlefield, oponentes, zonas, stack, prioridade, choice sheet, combate, resultado.
-- [ ] Testar gestos, toque, legibilidade, scroll, performance. Conectar PoC aos componentes reais.
-- [ ] Desenvolver os tipos de escolhas conforme capacidades do Phase, priorizar os decks do grupo. Se uma choice não é renderizável, bloquear início com carta incompatível ou declarar limitação; não aceitar efeito silenciosamente.
+### Prompt 05/06 — cliente jogável e identidade visual mobile
+- [ ] Wireframe próprio Angular responsivo, fixtures explicitamente sintéticas enquanto necessário; integrar views e legalActions reais.
+- [ ] Mão, battlefield, oponentes, zonas, stack, prioridade, choice sheet, combate e resultado.
+- [ ] Testar gestos, toque, legibilidade, scroll, acessibilidade e performance em mobile. Não duplicar regras no frontend.
 
-### Etapa 3 — estabilidade / beta privada
-- [ ] Testes de quedas, hibernação, conflitos, re-sync, ACK perdido, 2h e visibilidade de segredos; revisar doc de confiança.
-- [ ] Versionar catálogo, cache, release, suporte a cartas e ban list/rulesets. Pipeline de CI reproduzível.
-- [ ] Staging Cloudflare só com autorização, validar custos e limites, revisão de segurança/licenças.
-- [ ] Mesa real com amigos, corrigir principais atritos, só então disponibilizar uso privado normal.
+### Prompt 07 — estabilidade e beta privada
+- [ ] Testes de quedas, hibernação, conflitos, re-sync, ACK perdido, sessões de 2h e visibilidade de segredos; revisar doc de confiança.
+- [ ] Versionamento de catálogo, cache, release e pipeline; revisar segurança, proteção de branches e licenças.
+- [ ] Staging Cloudflare só com autorização, validar custos e limites. Decidir hospedagem dos artefatos após medir tamanho/transferência.
+- [ ] Mesa real com amigos; corrigir atritos antes de disponibilizar uso privado normal.
 
-### Etapa 4 — extensões
+### Expansões (após MVP)
 - [ ] Bots locais com orçamento e projeção adequada.
 - [ ] Perfil e D1 persistente se ainda não feito; deck editor e busca/autocomplete.
-- [ ] Histórico, replay público sanitizado, stats, ajustes de atalhos.
-- [ ] Integração opcional com o nosso Magic-Collection via API/import, sem dependência obrigatória.
-- [ ] Host migration, backups, modo server autoritativo e formatos adicionais só após evidência e novo ADR.
+- [ ] Histórico, replay público sanitizado, stats e ajustes de atalhos.
+- [ ] Integração opcional com nosso Magic-Collection por API/import, sem dependência obrigatória.
+- [ ] Host migration, backups, modo server autoritativo e outros formatos só após evidência e novo ADR.
 
-Não estimar prazo fixo antes da Etapa 0. O motor open source economiza trabalho, mas integração de multiplayer, escolhas e cobertura de cartas são projetos de engenharia reais.
-
-### Primeira tarefa para o Codex
-> Leia SPEC.md inteiro, inventarie o repositório e preserve sua estrutura. Trabalhe apenas na Etapa 0. Clone/associe o Phase em commit fixo autorizado e inspecione README, CONTRIBUTING e instruções do upstream. Não copie Manafold nem assets de terceiros. Não implemente engine nova, não faça deploy na Cloudflare e não crie recursos pagos. Identifique a API real WASM, seus dados, suporte de quatro assentos Commander, legal actions, vistas por jogador e save/restore. Crie harness Angular mínimo + Web Worker, sem UI final, execute um pequeno cenário determinístico com quatro jogadores, escreva testes e valide o build em ambiente local. Registre `docs/phase-integration.md`, `docs/rules-coverage.md` e um relatório de GO/NO-GO com comandos, commit, métricas coletadas, limitações e próximos passos. Se não conseguir executar um teste, marque como não executado e explique o bloqueio; não invente resultados, métodos do Phase ou suporte de cartas. Ao concluir, entregue resumo, arquivos e instrução para eu repetir o teste no meu PC/Poco.
+Não estimar prazo fixo antes do gate de viabilidade. Reaproveitar código Rust economiza trabalho, mas integração multiplayer, escolhas e cobertura de cartas exigem testes e engenharia.
 
 ### Regras de trabalho para agentes e PRs
 - Primeiro ler SPEC.md, ADRs e instruções locais do repo; documentar divergências. Consumir tipos existentes e APIs reais, sem criar mocks que escondam falhas.
@@ -770,28 +876,37 @@ Não estimar prazo fixo antes da Etapa 0. O motor open source economiza trabalho
 
 | Decisão/risco | Status | Como resolver |
 |---|---|---|
-| Phase WASM com quatro pessoas e Commander de ponta a ponta | Não verificado integralmente | harness + cenários multilaterais |
+| Formander Engine derivada e Commander WASM ponta a ponta | upstream fixado; quatro assentos em fixture Rust e ping no navegador aprovados, partida real pendente | harness + cenários multilaterais; gate antes da derivação |
 | Projeções individuais e serialização com decisões pendentes | bloqueante | testar API real, restaurar e inspecionar frames |
 | Cobertura de cartas usadas pelos amigos | desconhecida até importar decks | relatório por carta, fixtures e backlog |
 | Host smartphone em background | risco alto | preferir PC host, testar suspensão, explicitar a limitação |
-| Consumo WASM e tamanho de catálogo | desconhecido | métricas host/guest, lazy load e profiling |
+| Consumo WASM e tamanho de catálogo | release 61,83 MiB bruto; transferência, memória e catálogo não medidos | métricas host/guest, compressão, lazy load e profiling; verificar limites de hospedagem |
 | Confiança de host e privacidade de backup | risco aceito para amigos, não competitivo | documento de confiança, evitar snapshots públicos |
 | Latência/custo DO mesmo com sockets hibernáveis | estimativa, não medido | staging limitado e analytics |
 | Atualização de dados e licença de imagens/textos | revisão obrigatória | fontes permitidas, avisos e fallback neutro |
-| Versões de Angular, Rust, Node, Wrangler, ABI | a selecionar | pin + lockfile após build do upstream |
-| Visual final, nome e paleta | proposta aberta | wireframe próprio testável, revisão com Bruno |
+| Versões de Angular, Rust, Node, Wrangler, ABI | lockfile presente; Rust/Node/wasm-bindgen pinados no CI de engine; ABI e schemas a amadurecer | validar compatibilidade, manifestos e atualização versionada |
+| Visual final e paleta | nome Formander definido; design em aberto | wireframe próprio testável, revisão com Bruno |
 | Processo de convite/contas persistentes | proposta P1 | guest privado primeiro, D1 depois se necessário |
 | Hospedagem em Pages vs Worker Static Assets | a escolher | teste de deploy e headers/cache |
 | Bot fill e IA com 4 jogadores | opcional, não validado | PoC separada após MVP humano |
 | Expansão pública | fora de escopo | novo planejamento de direitos, segurança e custos |
 
-**Não transformar hipóteses em promessas:** a versão web do Phase funcionou no teste inicial do Bruno. Não houve benchmark próprio, inspeção de código completo, teste de quatro assentos em nossa arquitetura ou teste de cobertura dos decks da turma realizado na elaboração deste documento.
+**Não transformar hipóteses em promessas:** compilação, três probes Rust, um teste upstream selecionado e smoke test de WASM dev no Chromium foram aprovados no CI. Isso não comprova uma partida completa em nossa arquitetura, desempenho mobile, privacidade integral, recuperação durante decisões ou cobertura dos decks da turma. A proteção das branches e o CI geral devem ser revalidados. O NO-GO para multiplayer permanece até fechar os requisitos críticos.
 
 ---
 
 ## 15. Referências e leitura obrigatória
 
-Consultadas/identificadas para esta especificação em 29/12/2026. Verificar versão e licença no início de cada implementação. Links abaixo são pontos de consulta; não incorporam código ou assets de ferramentas proprietárias.
+Consultadas/identificadas para a v0.1 em 29/12/2026; evidências do Formander atualizadas em 30/12/2026. Verificar versão e licença no início de cada implementação. Links abaixo são pontos de consulta; não incorporam código ou assets de ferramentas proprietárias.
+
+### Evidências próprias do Formander (v0.2)
+- Branch: https://github.com/brunoforcato2014-byte/Formander/tree/feature/formander-engine
+- CI aprovado: https://github.com/brunoforcato2014-byte/Formander/actions/runs/52747247923
+- Relatório: https://github.com/brunoforcato2014-byte/Formander/blob/feature/formander-engine/docs/engine/feasibility-report.md
+- ADR-002: https://github.com/brunoforcato2014-byte/Formander/blob/feature/formander-engine/docs/adr/002-formander-engine.md
+- Probes: https://github.com/brunoforcato2014-byte/Formander/blob/feature/formander-engine/tests/engine/commander_probe.rs
+- Workflow: https://github.com/brunoforcato2014-byte/Formander/blob/feature/formander-engine/.github/workflows/phase.yml
+- Smoke test: https://github.com/brunoforcato2014-byte/Formander/blob/feature/formander-engine/tests/e2e/engine-wasm.spec.ts
 
 ### Regras
 - Wizards — regras completas: https://magic.wizards.com/en/rules

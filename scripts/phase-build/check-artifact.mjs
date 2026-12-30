@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
@@ -25,6 +26,11 @@ if (
 for (const name of ["engine_wasm.js", "engine_wasm_bg.wasm"]) {
   if (statSync(join(directory, name)).size === 0)
     throw new Error(`Empty artifact: ${name}`);
+  const actualHash = createHash("sha256")
+    .update(readFileSync(join(directory, name)))
+    .digest("hex");
+  if (manifest.files?.[name] !== actualHash)
+    throw new Error(`WASM artifact hash mismatch: ${name}`);
 }
 console.log(
   `Verified Phase ${manifest.engineVersion} ${revision} (${expectedProfile})`,

@@ -124,9 +124,17 @@ jobs:
       - run: git -C vendor/phase status --short
 
   browser:
-    needs: wasm-dev
+    needs: [wasm-dev, wasm-prod]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - profile: wasm-dev
+            artifact: phase-wasm-dev
+          - profile: release
+            artifact: phase-wasm-release
     steps:
       - uses: actions/checkout@v4
         with:
@@ -139,11 +147,11 @@ jobs:
           version: 11.25.0
       - uses: actions/download-artifact@v4
         with:
-          name: phase-wasm-dev
+          name: ${{ matrix.artifact }}
           path: apps/web/public/phase/
       - name: Verify artifact provenance
-        run: node scripts/phase-build/check-artifact.mjs apps/web/public/phase wasm-dev
+        run: node scripts/phase-build/check-artifact.mjs apps/web/public/phase ${{ matrix.profile }}
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @formander/web build
       - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm exec playwright test tests/e2e/engine-wasm.spec.ts
+      - run: pnpm exec playwright test tests/e2e/engine-wasm.spec.ts tests/e2e/engine-client.spec.ts

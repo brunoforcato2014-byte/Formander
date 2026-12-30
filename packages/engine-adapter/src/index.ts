@@ -66,6 +66,13 @@ export interface EngineReply {
   error?: string;
 }
 
+export class EngineOutcomeUnknownError extends Error {
+  constructor(readonly requestId: number) {
+    super(`Engine mutation ${requestId} timed out; its outcome is unknown`);
+    this.name = "EngineOutcomeUnknownError";
+  }
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -83,9 +90,11 @@ export class WorkerEngineClient implements EnginePort {
       resolve: (value: unknown) => void;
       reject: (reason: Error) => void;
       timer: ReturnType<typeof setTimeout>;
+      mutating: boolean;
     }
   >();
   private disposed = false;
+  private uncertainMutation = false;
 
   constructor(
     private readonly worker: Worker,
@@ -115,8 +124,18 @@ export class WorkerEngineClient implements EnginePort {
         );
     });
     worker.addEventListener("error", () =>
-      this.rejectAll(new Error("Engine worker stopped unexpectedly")),
+      this.failWorker(new Error("Engine worker stopped unexpectedly")),
     );
+    worker.addEventListener("messageerror", () =>
+      this.failWorker(new Error("Engine worker message could not be decoded")),
+    );
+  }
+
+  private failWorker(error: Error): void {
+    this.uncertainMutation ||= [...this.pending.values()].some(
+      (task) => task.mutating,
+    );
+    this.rejectAll(error);
   }
 
   private rejectAll(error: Error): void {
@@ -130,18 +149,47 @@ export class WorkerEngineClient implements EnginePort {
   private request(command: EngineCommand): Promise<unknown> {
     if (this.disposed)
       return Promise.reject(new Error("Engine client disposed"));
+    const mutating = [
+      "loadCardDatabase",
+      "createGame",
+      "submitAction",
+      "restore",
+    ].includes(command.type);
+    if (mutating && this.uncertainMutation)
+      return Promise.reject(
+        new Error(
+          "Engine mutation outcome unknown; end this diagnostic session",
+        ),
+      );
+    if (mutating && [...this.pending.values()].some((task) => task.mutating))
+      return Promise.reject(
+        new Error("Another engine mutation is still pending"),
+      );
     const id = ++this.nextId;
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pending.delete(id);
-        reject(new Error("Engine worker timeout"));
+        if (mutating) {
+          this.uncertainMutation = true;
+          reject(new EngineOutcomeUnknownError(id));
+        } else reject(new Error("Engine worker timeout"));
       }, this.timeoutMs);
-      this.pending.set(id, { resolve, reject, timer });
-      this.worker.postMessage({
-        protocolVersion: ENGINE_PROTOCOL_VERSION,
-        id,
-        command,
-      } satisfies EngineRequest);
+      this.pending.set(id, { resolve, reject, timer, mutating });
+      try {
+        this.worker.postMessage({
+          protocolVersion: ENGINE_PROTOCOL_VERSION,
+          id,
+          command,
+        } satisfies EngineRequest);
+      } catch (error) {
+        clearTimeout(timer);
+        this.pending.delete(id);
+        reject(
+          error instanceof Error
+            ? error
+            : new Error("Engine postMessage failed"),
+        );
+      }
     });
   }
 

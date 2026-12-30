@@ -18,8 +18,10 @@ wasm-bindgen --target web --out-dir "$out" --out-name engine_wasm \
   "$root/vendor/phase/target/wasm32-unknown-unknown/$profile/engine_wasm.wasm"
 revision="$(git -C "$root/vendor/phase" rev-parse HEAD)"
 version="$(grep -m1 '^version = "' "$root/vendor/phase/Cargo.toml" | cut -d '"' -f 2)"
-printf '{"sourceRevision":"%s","engineVersion":"%s","profile":"%s"}\n' \
-  "$revision" "$version" "$profile" > "$out/manifest.json"
+wasm_hash="$(sha256sum "$out/engine_wasm_bg.wasm" | cut -d ' ' -f 1)"
+js_hash="$(sha256sum "$out/engine_wasm.js" | cut -d ' ' -f 1)"
+printf '{"sourceRevision":"%s","engineVersion":"%s","profile":"%s","files":{"engine_wasm_bg.wasm":"%s","engine_wasm.js":"%s"}}\n' \
+  "$revision" "$version" "$profile" "$wasm_hash" "$js_hash" > "$out/manifest.json"
 node "$root/scripts/phase-build/inspect-wasm.mjs" "$out/engine_wasm_bg.wasm" "$out/engine_wasm.js"
 if [[ "$profile" == wasm-dev ]]; then
   mkdir -p "$root/apps/web/public/phase"
