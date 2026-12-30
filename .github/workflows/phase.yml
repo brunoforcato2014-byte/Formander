@@ -3,35 +3,130 @@ on:
   push:
     branches: [feature/formander-engine]
     paths:
-      - "vendor/phase"
-      - "tests/engine/**"
-      - "scripts/engine-build/**"
-      - "scripts/phase-build/**"
-      - "apps/web/src/app/engine.worker.ts"
-      - "apps/web/src/app/app.ts"
-      - "apps/web/src/app/app.html"
-      - "packages/engine-adapter/**"
-      - "tests/e2e/engine-wasm.spec.ts"
-      - "pnpm-lock.yaml"
-      - ".github/workflows/phase.yml"
+      - .github/workflows/phase.yml
+      - vendor/phase
+      - scripts/engine-build/**
+      - scripts/phase-build/**
+      - tests/engine/**
+      - tests/e2e/engine-wasm.spec.ts
+      - apps/web/**
+      - packages/engine-adapter/**
+      - pnpm-lock.yaml
   pull_request:
     paths:
-      - "vendor/phase"
-      - "tests/engine/**"
-      - "scripts/engine-build/**"
-      - "scripts/phase-build/**"
-      - "apps/web/src/app/engine.worker.ts"
-      - "apps/web/src/app/app.ts"
-      - "apps/web/src/app/app.html"
-      - "packages/engine-adapter/**"
-      - "tests/e2e/engine-wasm.spec.ts"
-      - "pnpm-lock.yaml"
-      - ".github/workflows/phase.yml"
+      - .github/workflows/phase.yml
+      - vendor/phase
+      - scripts/engine-build/**
+      - scripts/phase-build/**
+      - tests/engine/**
+      - tests/e2e/engine-wasm.spec.ts
+      - apps/web/**
+      - packages/engine-adapter/**
+      - pnpm-lock.yaml
   workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
 jobs:
-  original-engine-and-wasm:
-    runs-on: ubuntu-latest
+  rust-tests:
+    runs-on: ubuntu-24.04
     timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - name: Identify pinned Phase revision
+        id: phase
+        run: echo "revision=$(git -C vendor/phase rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - run: rustup toolchain install nightly-2026-11-19 --profile minimal --target wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: vendor/phase -> target
+          cache-workspace-crates: true
+          key: native-${{ steps.phase.outputs.revision }}-${{ hashFiles('vendor/phase/Cargo.lock', 'vendor/phase/rust-toolchain.toml') }}
+      - run: cargo test --locked -p phase-engine --test integration_2 aether_gale_returns_every_target_after_commander_replacement_choices
+        working-directory: vendor/phase
+      - run: bash scripts/engine-build/test.sh
+      - run: git -C vendor/phase status --short
+
+  wasm-dev:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: vendor/phase/.nvmrc
+      - name: Identify pinned Phase revision
+        id: phase
+        run: echo "revision=$(git -C vendor/phase rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - run: rustup toolchain install nightly-2026-11-19 --profile minimal --target wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: vendor/phase -> target
+          cache-workspace-crates: true
+          key: wasm32-unknown-unknown-wasm-dev-${{ steps.phase.outputs.revision }}-${{ hashFiles('vendor/phase/Cargo.lock', 'vendor/phase/rust-toolchain.toml', 'vendor/phase/.cargo/config.toml') }}
+      - uses: actions/cache@v4
+        id: wasm-bindgen-cache
+        with:
+          path: ~/.cargo/bin/wasm-bindgen
+          key: wasm-bindgen-cli-0.2.121-${{ runner.os }}-${{ runner.arch }}
+      - if: steps.wasm-bindgen-cache.outputs.cache-hit != 'true'
+        run: cargo install wasm-bindgen-cli --version 0.2.121 --locked
+      - run: wasm-bindgen --version
+      - run: bash scripts/phase-build/build.sh wasm-dev
+      - uses: actions/upload-artifact@v4
+        with:
+          name: phase-wasm-dev
+          path: build/phase/wasm-dev/
+          if-no-files-found: error
+          retention-days: 7
+      - run: git -C vendor/phase status --short
+
+  wasm-prod:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: vendor/phase/.nvmrc
+      - name: Identify pinned Phase revision
+        id: phase
+        run: echo "revision=$(git -C vendor/phase rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - run: rustup toolchain install nightly-2026-11-19 --profile minimal --target wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: vendor/phase -> target
+          cache-workspace-crates: true
+          key: wasm32-unknown-unknown-release-${{ steps.phase.outputs.revision }}-${{ hashFiles('vendor/phase/Cargo.lock', 'vendor/phase/rust-toolchain.toml', 'vendor/phase/.cargo/config.toml') }}
+      - uses: actions/cache@v4
+        id: wasm-bindgen-cache
+        with:
+          path: ~/.cargo/bin/wasm-bindgen
+          key: wasm-bindgen-cli-0.2.121-${{ runner.os }}-${{ runner.arch }}
+      - if: steps.wasm-bindgen-cache.outputs.cache-hit != 'true'
+        run: cargo install wasm-bindgen-cli --version 0.2.121 --locked
+      - run: wasm-bindgen --version
+      - run: bash scripts/phase-build/build.sh release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: phase-wasm-release
+          path: build/phase/release/
+          if-no-files-found: error
+          retention-days: 7
+      - run: git -C vendor/phase status --short
+
+  browser:
+    needs: wasm-dev
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
@@ -42,14 +137,13 @@ jobs:
       - uses: pnpm/action-setup@v4
         with:
           version: 11.25.0
-      - run: rustup toolchain install nightly-2026-11-19 --profile minimal --component rustfmt --component clippy --component rustc-codegen-cranelift-preview --target wasm32-unknown-unknown
-      - run: cargo test --locked -p phase-engine --test integration_2 aether_gale_returns_every_target_after_commander_replacement_choices
-        working-directory: vendor/phase
-      - run: bash scripts/engine-build/test.sh
-      - run: cargo install wasm-bindgen-cli --version 0.2.121 --locked
-      - run: bash scripts/phase-build/build.sh
+      - uses: actions/download-artifact@v4
+        with:
+          name: phase-wasm-dev
+          path: apps/web/public/phase/
+      - name: Verify artifact provenance
+        run: node scripts/phase-build/check-artifact.mjs apps/web/public/phase wasm-dev
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @formander/web build
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm exec playwright test tests/e2e/engine-wasm.spec.ts
-      - run: git -C vendor/phase status --short
