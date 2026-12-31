@@ -28,12 +28,14 @@ test("loads the pinned Phase WASM and opens a four-seat diagnostic game", async 
   await expect(page.getByText(/Estado: RUNNING/)).toBeVisible({
     timeout: 120_000,
   });
-  await expect(page.getByRole("button", { name: /P1.*Vida/ })).toBeVisible();
-  await expect(page.getByRole("button", { name: /P4.*Vida/ })).toBeVisible();
+  await page.getByRole("button", { name: "··· Mais" }).click();
+  await expect(page.locator(".diagnostics")).toHaveAttribute("open", "");
+  await expect(page.locator(".field-player-select").first()).toBeVisible();
+  await expect(page.locator(".field-player-select").last()).toBeVisible();
   await expect(
     page.locator('details[aria-label="Ações legais"]'),
   ).toContainText("ações devolvidas pela engine");
-  await page.getByRole("button", { name: /P2.*Vida/ }).click();
+  await page.getByRole("button", { name: /P2.*vida/ }).click();
   await expect(
     page.locator('details[aria-label="Projeção do jogador"] summary'),
   ).toHaveText("Projeção autorizada · P2");
@@ -46,7 +48,7 @@ test("loads the pinned Phase WASM and opens a four-seat diagnostic game", async 
   );
   expect(names[0]).toEqual(Array(7).fill("Hidden Card"));
   expect(names[1]).toEqual(Array(7).fill("Island"));
-  await page.getByRole("button", { name: /P1.*Vida/ }).click();
+  await page.getByRole("button", { name: /P1.*vida/ }).click();
   await expect(
     page.locator('details[aria-label="Projeção do jogador"] summary'),
   ).toHaveText("Projeção autorizada · P1");
@@ -74,7 +76,7 @@ test("loads the pinned Phase WASM and opens a four-seat diagnostic game", async 
       return restored.state.state.waiting_for.data.pending.length;
     })
     .toBe(3);
-  await page.getByRole("button", { name: /P2.*Vida/ }).click();
+  await page.getByRole("button", { name: /P2.*vida/ }).click();
   await expect(
     page.locator('details[aria-label="Projeção do jogador"] summary'),
   ).toHaveText("Projeção autorizada · P2");
@@ -87,7 +89,7 @@ test("loads the pinned Phase WASM and opens a four-seat diagnostic game", async 
     .toBe(2);
   for (const seat of [3, 4]) {
     await page
-      .getByRole("button", { name: new RegExp(`P${seat}.*Vida`) })
+      .getByRole("button", { name: new RegExp(`P${seat}.*vida`) })
       .click();
     await expect(
       page.locator('details[aria-label="Projeção do jogador"] summary'),
@@ -105,7 +107,7 @@ test("loads the pinned Phase WASM and opens a four-seat diagnostic game", async 
   }
   const priority = JSON.parse((await projection.textContent())!);
   expect(priority.state.state.waiting_for.type).toBe("Priority");
-  await page.getByRole("button", { name: /P1.*Vida/ }).click();
+  await page.getByRole("button", { name: /P1.*vida/ }).click();
   await expect(
     page.locator('details[aria-label="Projeção do jogador"] summary'),
   ).toHaveText("Projeção autorizada · P1");

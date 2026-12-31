@@ -34,10 +34,8 @@ body {
   border-radius: 30px;
   box-shadow: none;
 }
-.playground:has(.board-shell) > .play-controls .mode-buttons button:not(.primary-pass),
 .playground:has(.board-shell) > .play-controls .follow-label,
-.playground:has(.board-shell) > .play-controls .limit-label,
-.playground:has(.board-shell) > .play-controls .auto-reason {
+.playground:has(.board-shell) > .play-controls .limit-label {
   display: none;
 }
 .playground:has(.board-shell) > .play-controls .primary-pass {
@@ -76,8 +74,18 @@ body {
   box-shadow: inset 0 0 0 1px #5797d4;
   color: #d4eaff;
 }
-.board-shell .seats {
+body .board-shell .seats {
   display: none;
+}
+.field-heading .field-player-select {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  color: #f2f0e8;
+  font:
+    small-caps 21px Georgia,
+    serif;
+  letter-spacing: 0.05em;
 }
 .battlefields {
   display: grid;

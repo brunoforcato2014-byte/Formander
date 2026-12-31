@@ -201,8 +201,13 @@
                 [class.viewed]="store.selectedSeat() === $index"
               >
                 <div class="field-heading">
-                  <span
-                    >P{{ $index + 1 }} <small>· {{ player['life'] ?? '—' }} vida</small></span
+                  <button
+                    type="button"
+                    class="field-player-select"
+                    [disabled]="store.busy()"
+                    (click)="store.selectSeat($index)"
+                  >
+                    P{{ $index + 1 }} · {{ player['life'] ?? '—' }} vida</button
                   ><button
                     type="button"
                     (click)="focus($index)"
