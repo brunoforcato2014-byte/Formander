@@ -144,7 +144,7 @@
           >{{ store.autoReason() }} · {{ store.automaticPasses() }} passes automáticos</span
         >
       </section>
-      <section class="panel" aria-label="Mesa">
+      <section class="panel board-shell" aria-label="Mesa">
         <div class="section-title">
           <h2>Mesa projetada</h2>
           <span>Perspectiva P{{ store.selectedSeat() + 1 }}</span>
@@ -163,83 +163,193 @@
             <span [class.current]="store.state()?.['phase'] === phase[0]">{{ phase[1] }}</span>
           }
         </nav>
-        <div class="seats">
+        <div class="seats" [class.focused-grid]="focusedSeat !== null">
           @for (player of store.players(); track $index) {
-            <button
-              type="button"
-              class="seat"
-              [class.selected]="store.selectedSeat() === $index"
-              [class.active-seat]="store.activeSeat() === $index"
-              [class.priority-seat]="store.prioritySeat() === $index"
-              [class.decision-seat]="store.responsibleSeat() === $index"
-              [disabled]="store.busy()"
-              (click)="store.selectSeat($index)"
-            >
-              <strong
-                >P{{ $index + 1 }}
-                @if (store.prioritySeat() === $index) {
-                  · prioridade
-                } @else if (store.responsibleSeat() === $index) {
-                  · decisão
-                }</strong
-              ><span>Vida {{ player['life'] ?? '—' }}</span
-              ><small
-                >Mão {{ $any(player['hand'])?.length ?? '—' }} · Biblioteca
-                {{ $any(player['library'])?.length ?? '—' }}</small
+            @if (focusedSeat === null || focusedSeat === $index) {
+              <button
+                type="button"
+                class="seat"
+                [class.selected]="store.selectedSeat() === $index"
+                [class.active-seat]="store.activeSeat() === $index"
+                [class.priority-seat]="store.prioritySeat() === $index"
+                [class.decision-seat]="store.responsibleSeat() === $index"
+                [disabled]="store.busy()"
+                (click)="store.selectSeat($index)"
               >
-            </button>
+                <strong
+                  >P{{ $index + 1 }}
+                  @if (store.prioritySeat() === $index) {
+                    · prioridade
+                  } @else if (store.responsibleSeat() === $index) {
+                    · decisão
+                  }</strong
+                ><span>Vida {{ player['life'] ?? '—' }}</span
+                ><small
+                  >Mão {{ $any(player['hand'])?.length ?? '—' }} · Biblioteca
+                  {{ $any(player['library'])?.length ?? '—' }}</small
+                >
+              </button>
+            }
+          }
+        </div>
+        <div class="battlefields" [class.focused-grid]="focusedSeat !== null">
+          @for (player of store.players(); track $index) {
+            @if (focusedSeat === null || focusedSeat === $index) {
+              <article
+                class="player-field field-{{ $index }}"
+                [class.focused]="focusedSeat === $index"
+                [class.viewed]="store.selectedSeat() === $index"
+              >
+                <div class="field-heading">
+                  <span
+                    >P{{ $index + 1 }} <small>· {{ player['life'] ?? '—' }} vida</small></span
+                  ><button
+                    type="button"
+                    (click)="focus($index)"
+                    [attr.aria-label]="
+                      focusedSeat === $index
+                        ? 'Ver quatro campos'
+                        : 'Focar campo do jogador ' + ($index + 1)
+                    "
+                  >
+                    {{ focusedSeat === $index ? '▦ Ver todos' : '⛶ Focar' }}
+                  </button>
+                </div>
+                <div class="field-zone creatures">
+                  <span
+                    >CRIATURAS <b>{{ zone($index, 'creatures').length }}</b></span
+                  >
+                  <div class="zone-cards">
+                    @for (card of zone($index, 'creatures'); track card['id']) {
+                      <app-card-tile
+                        [card]="card"
+                        [selected]="store.selectedCardId() === card['id']"
+                        (choose)="store.selectCard(card)"
+                      />
+                    }
+                  </div>
+                </div>
+                <div class="field-lower">
+                  <div class="field-zone">
+                    <span
+                      >TERRENOS <b>{{ zone($index, 'lands').length }}</b></span
+                    >
+                    <div class="zone-cards">
+                      @for (card of zone($index, 'lands'); track card['id']) {
+                        <app-card-tile
+                          [card]="card"
+                          [selected]="store.selectedCardId() === card['id']"
+                          (choose)="store.selectCard(card)"
+                        />
+                      }
+                    </div>
+                  </div>
+                  <div class="field-zone">
+                    <span
+                      >ARTEFATOS & ENCANTAMENTOS <b>{{ zone($index, 'other').length }}</b></span
+                    >
+                    <div class="zone-cards">
+                      @for (card of zone($index, 'other'); track card['id']) {
+                        <app-card-tile
+                          [card]="card"
+                          [selected]="store.selectedCardId() === card['id']"
+                          (choose)="store.selectCard(card)"
+                        />
+                      }
+                    </div>
+                  </div>
+                </div>
+                <div class="field-footer">
+                  DECK {{ $any(player['library'])?.length ?? '—' }}
+                  <span
+                    >GRAVE {{ $any(player['graveyard'])?.length ?? '—' }} · EXILE
+                    {{ $any(player['exile'])?.length ?? '—' }}</span
+                  >
+                </div>
+              </article>
+            }
           }
         </div>
       </section>
-      <div class="columns">
-        <section class="panel">
-          <h2>Mão · P{{ store.selectedSeat() + 1 }}</h2>
-          <div class="cards">
-            @for (card of store.hand(); track card['id']) {
-              <app-card-tile
-                [card]="card"
-                [selected]="store.selectedCardId() === card['id']"
-                (choose)="store.selectCard(card)"
-              />
+      <section class="hand-dock" aria-label="Mão e ações rápidas">
+        <div class="hand-side">
+          <nav class="hand-filters" aria-label="Tipos de carta na mão">
+            <button
+              type="button"
+              [class.active]="handFilter === 'all'"
+              (click)="handFilter = 'all'"
+            >
+              Todas {{ count('all') }}</button
+            ><button
+              type="button"
+              [class.active]="handFilter === 'creatures'"
+              (click)="handFilter = 'creatures'"
+            >
+              Criaturas {{ count('creatures') }}</button
+            ><button
+              type="button"
+              [class.active]="handFilter === 'lands'"
+              (click)="handFilter = 'lands'"
+            >
+              Terrenos {{ count('lands') }}</button
+            ><button
+              type="button"
+              [class.active]="handFilter === 'other'"
+              (click)="handFilter = 'other'"
+            >
+              Outras {{ count('other') }}
+            </button>
+          </nav>
+          <div class="quick-actions">
+            <button type="button" (click)="stackOpen = !stackOpen">
+              ◇ Pilha {{ store.stack().length }}
+            </button>
+            @if (store.passAction(); as pass) {
+              <button
+                type="button"
+                class="quick-primary"
+                [disabled]="store.busy()"
+                (click)="store.submit(pass)"
+              >
+                ➜ Passar prioridade
+              </button>
             }
+            <button type="button" (click)="toolsOpen = !toolsOpen">··· Mais</button>
           </div>
-        </section>
-        <section class="panel">
-          <h2>Zona de comando</h2>
-          <div class="cards">
-            @for (card of store.commanders(); track card['id']) {
-              <app-card-tile
-                [card]="card"
-                [selected]="store.selectedCardId() === card['id']"
-                (choose)="store.selectCard(card)"
-              />
-            }
-          </div>
-        </section>
-      </div>
-      <section class="panel">
-        <h2>Campo de batalha</h2>
-        <div class="cards">
-          @for (card of store.battlefield(); track card['id']) {
+        </div>
+        <div class="hand-fan">
+          @for (card of filteredHand(); track card['id']) {
             <app-card-tile
               [card]="card"
               [selected]="store.selectedCardId() === card['id']"
               (choose)="store.selectCard(card)"
             />
-          } @empty {
-            <p>Nenhuma permanente.</p>
           }
         </div>
       </section>
+      @if (stackOpen && store.stack().length) {
+        <aside class="stack-overlay" aria-label="Pilha">
+          <h2>Pilha · {{ store.stack().length }}</h2>
+          <pre>{{ store.stack() | json }}</pre>
+        </aside>
+      }
       @if (store.selectedCard(); as card) {
-        <section class="panel card-menu" aria-label="Ações da carta selecionada">
-          <h2>{{ card['name'] }} · instância #{{ card['id'] }}</h2>
-          <p>
-            Zona {{ card['zone'] }} · dono P{{ $any(card['owner']) + 1 }} · controlador P{{
-              $any(card['controller']) + 1
-            }}
-          </p>
-          <div class="control-row">
+        <aside class="selected-card-overlay" aria-label="Ações da carta">
+          <div class="selected-card-heading">
+            <div>
+              <small>CARTA SELECIONADA</small>
+              <h2>{{ card['name'] }}</h2>
+              <span>{{ card['zone'] }} · #{{ card['id'] }}</span>
+            </div>
+            <button
+              type="button"
+              (click)="store.selectedCardId.set(null)"
+              aria-label="Fechar carta"
+            >
+              ✕
+            </button>
+          </div>
+          <div class="selected-card-actions">
             @for (action of store.cardActions(); track $index) {
               <button
                 type="button"
@@ -249,64 +359,131 @@
                 {{ label(action) }}
               </button>
             }
-            @if (store.cardActions().length === 0) {
-              <span>Nenhuma ação desta carta está disponível agora.</span>
+            @if (!store.cardActions().length) {
+              <p>Nenhuma ação disponível agora.</p>
             }
           </div>
-          <details>
-            <summary>Inspecionar objeto projetado</summary>
-            <pre>{{ card | json }}</pre>
-          </details>
-        </section>
+        </aside>
       }
-      <section class="panel">
-        <h2>Stack</h2>
-        <pre>{{ store.stack() | json }}</pre>
-      </section>
-      <div class="columns">
-        <details class="panel" aria-label="Ações legais" [open]="store.prioritySeat() === null">
-          <summary>Ações legais · P{{ store.selectedSeat() + 1 }}</summary>
-          <p>
-            {{ store.legal()?.actions?.length ?? 0 }} ações devolvidas pela engine ·
-            {{ store.distinctActions().length }} opções distintas. No Smart Auto-Pass, apenas a
-            passagem isolada de prioridade é automática.
-          </p>
-          <div class="actions">
-            @for (action of store.distinctActions(); track $index) {
-              <button type="button" [disabled]="store.busy()" (click)="this.action(action)">
-                <strong>{{ label(action) }}</strong
-                ><small>{{ action | json }}</small>
-              </button>
+      <details class="diagnostics" [open]="toolsOpen">
+        <summary>Controles e diagnóstico</summary>
+        <div class="columns">
+          <section class="panel">
+            <h2>Mão · P{{ store.selectedSeat() + 1 }}</h2>
+            <div class="cards">
+              @for (card of store.hand(); track card['id']) {
+                <app-card-tile
+                  [card]="card"
+                  [selected]="store.selectedCardId() === card['id']"
+                  (choose)="store.selectCard(card)"
+                />
+              }
+            </div>
+          </section>
+          <section class="panel">
+            <h2>Zona de comando</h2>
+            <div class="cards">
+              @for (card of store.commanders(); track card['id']) {
+                <app-card-tile
+                  [card]="card"
+                  [selected]="store.selectedCardId() === card['id']"
+                  (choose)="store.selectCard(card)"
+                />
+              }
+            </div>
+          </section>
+        </div>
+        <section class="panel">
+          <h2>Campo de batalha</h2>
+          <div class="cards">
+            @for (card of store.battlefield(); track card['id']) {
+              <app-card-tile
+                [card]="card"
+                [selected]="store.selectedCardId() === card['id']"
+                (choose)="store.selectCard(card)"
+              />
+            } @empty {
+              <p>Nenhuma permanente.</p>
             }
           </div>
-        </details>
-        <details class="panel" aria-label="Projeção do jogador">
-          <summary>Projeção autorizada · P{{ store.selectedSeat() + 1 }}</summary>
-          <p>
-            JSON retornado por <code>get_viewer_snapshot_js</code>. Pode conter informação privada
-            deste assento.
-          </p>
-          <pre>{{ store.view() | json }}</pre>
-        </details>
-      </div>
-      <section class="panel">
-        <h2>Checkpoint privado</h2>
-        <p>
-          Guardado somente na memória desta aba. O restore cria outro worker e recarrega o catálogo.
-          O Phase troca a seed RNG ao restaurar; R24 continua pendente.
-        </p>
-        <div class="control-row">
-          <button type="button" [disabled]="store.busy()" (click)="store.save()">Salvar</button>
-          <button
-            type="button"
-            [disabled]="store.busy() || !store.checkpoint()"
-            (click)="store.restore()"
-          >
-            Restaurar em novo worker
-          </button>
-          <span>Última operação: {{ store.lastMs() ?? '—' }} ms</span>
+        </section>
+        @if (store.selectedCard(); as card) {
+          <section class="panel card-menu" aria-label="Ações da carta selecionada">
+            <h2>{{ card['name'] }} · instância #{{ card['id'] }}</h2>
+            <p>
+              Zona {{ card['zone'] }} · dono P{{ $any(card['owner']) + 1 }} · controlador P{{
+                $any(card['controller']) + 1
+              }}
+            </p>
+            <div class="control-row">
+              @for (action of store.cardActions(); track $index) {
+                <button
+                  type="button"
+                  [disabled]="store.busy()"
+                  (click)="store.submitCardAction(action)"
+                >
+                  {{ label(action) }}
+                </button>
+              }
+              @if (store.cardActions().length === 0) {
+                <span>Nenhuma ação desta carta está disponível agora.</span>
+              }
+            </div>
+            <details>
+              <summary>Inspecionar objeto projetado</summary>
+              <pre>{{ card | json }}</pre>
+            </details>
+          </section>
+        }
+        <section class="panel">
+          <h2>Stack</h2>
+          <pre>{{ store.stack() | json }}</pre>
+        </section>
+        <div class="columns">
+          <details class="panel" aria-label="Ações legais" [open]="store.prioritySeat() === null">
+            <summary>Ações legais · P{{ store.selectedSeat() + 1 }}</summary>
+            <p>
+              {{ store.legal()?.actions?.length ?? 0 }} ações devolvidas pela engine ·
+              {{ store.distinctActions().length }} opções distintas. No Smart Auto-Pass, apenas a
+              passagem isolada de prioridade é automática.
+            </p>
+            <div class="actions">
+              @for (action of store.distinctActions(); track $index) {
+                <button type="button" [disabled]="store.busy()" (click)="this.action(action)">
+                  <strong>{{ label(action) }}</strong
+                  ><small>{{ action | json }}</small>
+                </button>
+              }
+            </div>
+          </details>
+          <details class="panel" aria-label="Projeção do jogador">
+            <summary>Projeção autorizada · P{{ store.selectedSeat() + 1 }}</summary>
+            <p>
+              JSON retornado por <code>get_viewer_snapshot_js</code>. Pode conter informação privada
+              deste assento.
+            </p>
+            <pre>{{ store.view() | json }}</pre>
+          </details>
         </div>
-      </section>
+        <section class="panel">
+          <h2>Checkpoint privado</h2>
+          <p>
+            Guardado somente na memória desta aba. O restore cria outro worker e recarrega o
+            catálogo. O Phase troca a seed RNG ao restaurar; R24 continua pendente.
+          </p>
+          <div class="control-row">
+            <button type="button" [disabled]="store.busy()" (click)="store.save()">Salvar</button>
+            <button
+              type="button"
+              [disabled]="store.busy() || !store.checkpoint()"
+              (click)="store.restore()"
+            >
+              Restaurar em novo worker
+            </button>
+            <span>Última operação: {{ store.lastMs() ?? '—' }} ms</span>
+          </div>
+        </section>
+      </details>
     }
     <details class="panel">
       <summary>Console administrativo</summary>

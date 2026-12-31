@@ -16,6 +16,10 @@ export class Playground implements OnDestroy, OnInit {
   readonly local = this.staging || ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   seed = 42;
   firstPlayer = 0;
+  focusedSeat: number | null = null;
+  handFilter: 'all' | 'creatures' | 'lands' | 'other' = 'all';
+  stackOpen = false;
+  toolsOpen = false;
   readonly phases = [
     ['Untap', 'Desvirar'],
     ['Upkeep', 'Manutenção'],
@@ -46,6 +50,56 @@ export class Playground implements OnDestroy, OnInit {
 
   create(): void {
     void this.store.create(Number(this.seed), Number(this.firstPlayer));
+  }
+
+  focus(seat: number): void {
+    this.focusedSeat = this.focusedSeat === seat ? null : seat;
+  }
+
+  zone(seat: number, kind: 'creatures' | 'lands' | 'other'): Record<string, unknown>[] {
+    return this.store.battlefield().filter((card) => {
+      if (Number(card['controller']) !== seat) return false;
+      const types = this.types(card);
+      return kind === 'creatures'
+        ? types.includes('creature')
+        : kind === 'lands'
+          ? types.includes('land')
+          : !types.includes('creature') && !types.includes('land');
+    });
+  }
+
+  filteredHand(): Record<string, unknown>[] {
+    return this.store.hand().filter((card) => {
+      const types = this.types(card);
+      return (
+        this.handFilter === 'all' ||
+        (this.handFilter === 'creatures'
+          ? types.includes('creature')
+          : this.handFilter === 'lands'
+            ? types.includes('land')
+            : !types.includes('creature') && !types.includes('land'))
+      );
+    });
+  }
+
+  count(filter: 'all' | 'creatures' | 'lands' | 'other'): number {
+    const previous = this.handFilter;
+    this.handFilter = filter;
+    const count = this.filteredHand().length;
+    this.handFilter = previous;
+    return count;
+  }
+
+  private types(card: Record<string, unknown>): string[] {
+    const value = card['card_types'];
+    if (
+      !value ||
+      typeof value !== 'object' ||
+      !('core_types' in value) ||
+      !Array.isArray(value.core_types)
+    )
+      return [];
+    return value.core_types.map((type: unknown) => String(type).toLowerCase());
   }
 
   action(value: unknown): void {
