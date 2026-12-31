@@ -30,5 +30,5 @@ test("runs the staged four-seat fixture in a mobile browser", async ({
   await expect(page.getByText(/Estado: RUNNING/)).toBeVisible({
     timeout: 120_000,
   });
-  await expect(page.getByRole("button", { name: /P4.*Vida/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /P4.*vida/ })).toBeVisible();
 });
