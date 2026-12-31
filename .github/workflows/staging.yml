@@ -4,10 +4,11 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: formander-staging
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   release:
@@ -33,22 +34,33 @@ jobs:
         with:
           path: build/phase/release
           key: phase-release-${{ runner.os }}-${{ steps.phase.outputs.revision }}-${{ hashFiles('vendor/phase/Cargo.lock', 'vendor/phase/rust-toolchain.toml', 'vendor/phase/.cargo/config.toml', 'scripts/phase-build/build.sh') }}
-      - if: steps.release-cache.outputs.cache-hit != 'true'
+      - name: Reuse validated Phase release artifact
+        id: previous-release
+        if: steps.release-cache.outputs.cache-hit != 'true' && steps.phase.outputs.revision == '9de77673d732be407e80cacb187ed195abd94abc'
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: phase-wasm-release
+          run-id: 52792199814
+          github-token: ${{ github.token }}
+          path: build/phase/release
+      - if: steps.release-cache.outputs.cache-hit != 'true' && steps.previous-release.outcome != 'success'
         run: rustup toolchain install nightly-2026-11-19 --profile minimal --target wasm32-unknown-unknown
-      - if: steps.release-cache.outputs.cache-hit != 'true'
+      - if: steps.release-cache.outputs.cache-hit != 'true' && steps.previous-release.outcome != 'success'
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: vendor/phase -> target
-          key: staging-release-${{ steps.phase.outputs.revision }}
-      - if: steps.release-cache.outputs.cache-hit != 'true'
+          cache-workspace-crates: true
+          key: wasm32-unknown-unknown-release-${{ steps.phase.outputs.revision }}-${{ hashFiles('vendor/phase/Cargo.lock', 'vendor/phase/rust-toolchain.toml', 'vendor/phase/.cargo/config.toml') }}
+      - if: steps.release-cache.outputs.cache-hit != 'true' && steps.previous-release.outcome != 'success'
         uses: actions/cache@v4
         id: bindgen-cache
         with:
           path: ~/.cargo/bin/wasm-bindgen
           key: wasm-bindgen-cli-0.2.121-${{ runner.os }}-${{ runner.arch }}
-      - if: steps.release-cache.outputs.cache-hit != 'true' && steps.bindgen-cache.outputs.cache-hit != 'true'
+      - if: steps.release-cache.outputs.cache-hit != 'true' && steps.previous-release.outcome != 'success' && steps.bindgen-cache.outputs.cache-hit != 'true'
         run: cargo install wasm-bindgen-cli --version 0.2.121 --locked
-      - if: steps.release-cache.outputs.cache-hit != 'true'
+      - if: steps.release-cache.outputs.cache-hit != 'true' && steps.previous-release.outcome != 'success'
         run: pnpm phase:build:production
       - run: node scripts/phase-build/check-artifact.mjs build/phase/release release
       - run: pnpm playground:prepare
