@@ -10,4 +10,6 @@ playwright-report/
 test-results/
 *.log
 apps/web/public/phase/
+apps/web/public/playground-fixture/
+apps/edge/dist-staging/
 build/

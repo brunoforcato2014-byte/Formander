@@ -1,0 +1,77 @@
+name: Staging
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: formander-staging
+  cancel-in-progress: true
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          submodules: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: vendor/phase/.nvmrc
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.25.0
+      - run: pnpm install --frozen-lockfile
+      - name: Identify Phase revision
+        id: phase
+        run: echo "revision=$(git -C vendor/phase rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        id: release-cache
+        with:
+          path: build/phase/release
+          key: phase-release-${{ runner.os }}-${{ steps.phase.outputs.revision }}-${{ hashFiles('vendor/phase/Cargo.lock', 'vendor/phase/rust-toolchain.toml', 'vendor/phase/.cargo/config.toml', 'scripts/phase-build/build.sh') }}
+      - name: Reuse validated Phase release artifact
+        id: previous-release
+        if: steps.release-cache.outputs.cache-hit != 'true' && steps.phase.outputs.revision == '9de77673d732be407e80cacb187ed195abd94abc'
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: phase-wasm-release
+          run-id: 52792199814
+          github-token: ${{ github.token }}
+          path: build/phase/release
+      - if: steps.release-cache.outputs.cache-hit != 'true' && steps.previous-release.outcome != 'success'
+        run: rustup toolchain install nightly-2026-11-19 --profile minimal --target wasm32-unknown-unknown
+      - if: steps.release-cache.outputs.cache-hit != 'true' && steps.previous-release.outcome != 'success'
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: vendor/phase -> target
+          cache-workspace-crates: true
+          key: wasm32-unknown-unknown-release-${{ steps.phase.outputs.revision }}-${{ hashFiles('vendor/phase/Cargo.lock', 'vendor/phase/rust-toolchain.toml', 'vendor/phase/.cargo/config.toml') }}
+      - if: steps.release-cache.outputs.cache-hit != 'true' && steps.previous-release.outcome != 'success'
+        uses: actions/cache@v4
+        id: bindgen-cache
+        with:
+          path: ~/.cargo/bin/wasm-bindgen
+          key: wasm-bindgen-cli-0.2.121-${{ runner.os }}-${{ runner.arch }}
+      - if: steps.release-cache.outputs.cache-hit != 'true' && steps.previous-release.outcome != 'success' && steps.bindgen-cache.outputs.cache-hit != 'true'
+        run: cargo install wasm-bindgen-cli --version 0.2.121 --locked
+      - if: steps.release-cache.outputs.cache-hit != 'true' && steps.previous-release.outcome != 'success'
+        run: pnpm phase:build:production
+      - run: node scripts/phase-build/check-artifact.mjs build/phase/release release
+      - run: pnpm playground:prepare
+      - run: node scripts/phase-build/stage-assets.mjs
+      - run: pnpm --filter @formander/web build
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm exec playwright test tests/e2e/engine-wasm.spec.ts tests/e2e/engine-client.spec.ts tests/e2e/playground.spec.ts tests/e2e/staging-mobile.spec.ts
+      - name: Ensure this is still the current develop commit
+        run: test "$(git rev-parse HEAD)" = "$(git ls-remote origin refs/heads/develop | cut -f1)"
+      - name: Deploy isolated staging Worker and Durable Object
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: pnpm --filter @formander/edge exec wrangler deploy --env staging --var APP_VERSION:${{ github.sha }}

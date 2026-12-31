@@ -1,4 +1,7 @@
 name: CI
+permissions:
+  contents: read
+  actions: read
 concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
@@ -13,6 +16,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: true
+          fetch-depth: 2
       - uses: actions/setup-node@v4
         with:
           node-version: "22.13.0"
@@ -20,10 +24,15 @@ jobs:
         with:
           version: 11.25.0
       - run: pnpm install --frozen-lockfile
-      - run: pnpm format
+      - run: git diff --name-only --diff-filter=ACMR HEAD^ HEAD | xargs -r pnpm exec prettier --check --ignore-unknown
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm exec playwright test tests/e2e/diagnostics.spec.ts
+  staging:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    needs: checks
+    uses: ./.github/workflows/staging.yml
+    secrets: inherit

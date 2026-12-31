@@ -53,8 +53,12 @@ export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const requestId = crypto.randomUUID();
     const origin = request.headers.get("Origin");
+    const allowedOrigin =
+      env.ENVIRONMENT === "staging"
+        ? new URL(request.url).origin
+        : env.ALLOWED_ORIGIN;
     const cors: Record<string, string> =
-      origin === env.ALLOWED_ORIGIN
+      origin === allowedOrigin
         ? { "Access-Control-Allow-Origin": origin, Vary: "Origin" }
         : {};
     const headers = {
@@ -65,7 +69,7 @@ export default {
     try {
       const url = new URL(request.url);
       if (request.method === "OPTIONS") {
-        if (!origin || origin !== env.ALLOWED_ORIGIN)
+        if (!origin || origin !== allowedOrigin)
           return json({ error: "origin_forbidden" }, 403, headers);
         return new Response(null, {
           status: 204,
