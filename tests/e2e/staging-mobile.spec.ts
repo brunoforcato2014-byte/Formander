@@ -19,6 +19,9 @@ test("runs the staged four-seat fixture in a mobile browser", async ({
     .locator("input[type=file]")
     .nth(0)
     .setInputFiles(resolve("build/playground/cards.json"));
+  await expect(page.getByText(/Catálogo: 24/)).toBeVisible({
+    timeout: 120_000,
+  });
   await page
     .locator("input[type=file]")
     .nth(1)
