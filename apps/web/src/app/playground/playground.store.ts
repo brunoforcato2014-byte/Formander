@@ -235,6 +235,25 @@ export class PlaygroundStore {
     });
   }
 
+  async loadBundledFixture(): Promise<void> {
+    await this.initialize();
+    if (this.stage() !== 'READY') return;
+    for (const [name, kind] of [
+      ['cards.json', 'catalog'],
+      ['decks.json', 'decks'],
+    ] as const) {
+      const response = await fetch(`/playground-fixture/${name}`, { cache: 'no-store' });
+      if (!response.ok) {
+        this.error.set(`Fixture de staging indisponível: ${name}`);
+        return;
+      }
+      const file = new File([await response.blob()], name, { type: 'application/json' });
+      if (kind === 'catalog') await this.loadCatalog(file);
+      else await this.loadDecks(file);
+      if (this.error()) return;
+    }
+  }
+
   async create(seed: number, firstPlayer: number): Promise<void> {
     const created = await this.operation('Criar partida', async () => {
       if (!this.client || !this.commanderConfig || !this.deckData() || !this.catalogCount())

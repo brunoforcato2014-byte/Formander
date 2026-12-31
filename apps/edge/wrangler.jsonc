@@ -25,11 +25,17 @@
     },
     "staging": {
       "name": "formander-edge-staging",
+      "assets": {
+        "directory": "../web/dist/web/browser",
+        "binding": "ASSETS",
+        "not_found_handling": "single-page-application",
+        "run_worker_first": ["/api/*"],
+      },
       "durable_objects": {
         "bindings": [{ "name": "ROOMS", "class_name": "RoomDurableObject" }],
       },
       "vars": {
-        "ALLOWED_ORIGIN": "https://staging.example.invalid",
+        "ALLOWED_ORIGIN": "",
         "APP_VERSION": "0.1.0",
         "ENVIRONMENT": "staging",
       },

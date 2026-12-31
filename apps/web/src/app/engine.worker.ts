@@ -7,7 +7,7 @@ import {
 } from '@formander/engine-adapter';
 
 interface PhaseBindings {
-  default(path: string): Promise<unknown>;
+  default(input: string | Uint8Array): Promise<unknown>;
   ping(): string;
   getFormatRegistry(): unknown;
   load_card_database(data: Uint8Array): number;
@@ -59,7 +59,6 @@ async function loadEngine(): Promise<PhaseBindings> {
     ] as const) {
       if (typeof bindings[name] !== 'function') throw new Error(`Binding Phase ausente: ${name}`);
     }
-    await bindings.default('/phase/engine_wasm_bg.wasm');
     const manifestResponse = await fetch('/phase/manifest.json', { cache: 'no-store' });
     if (!manifestResponse.ok) throw new Error('Manifesto da engine ausente');
     const manifest: unknown = await manifestResponse.json();
@@ -69,6 +68,45 @@ async function loadEngine(): Promise<PhaseBindings> {
       typeof manifest['engineVersion'] !== 'string'
     )
       throw new Error('Manifesto da engine inválido');
+    if (Array.isArray(manifest['parts'])) {
+      const parts: Uint8Array[] = [];
+      for (const part of manifest['parts']) {
+        if (
+          !record(part) ||
+          typeof part['name'] !== 'string' ||
+          !/^engine_wasm_bg\.wasm\.part\d+$/.test(part['name']) ||
+          typeof part['sha256'] !== 'string' ||
+          typeof part['size'] !== 'number'
+        )
+          throw new Error('Parte WASM inválida no manifesto');
+        const response = await fetch(`/phase/${part['name']}`, { cache: 'no-store' });
+        if (!response.ok) throw new Error(`Parte WASM indisponível: ${part['name']}`);
+        const bytes = new Uint8Array(await response.arrayBuffer());
+        if (bytes.byteLength !== part['size'])
+          throw new Error(`Tamanho WASM incorreto: ${part['name']}`);
+        const digest = await crypto.subtle.digest('SHA-256', bytes);
+        const hash = [...new Uint8Array(digest)]
+          .map((value) => value.toString(16).padStart(2, '0'))
+          .join('');
+        if (hash !== part['sha256']) throw new Error(`Hash WASM incorreto: ${part['name']}`);
+        parts.push(bytes);
+      }
+      const joined = new Uint8Array(parts.reduce((sum, part) => sum + part.byteLength, 0));
+      let offset = 0;
+      for (const part of parts) {
+        joined.set(part, offset);
+        offset += part.byteLength;
+      }
+      const fullDigest = await crypto.subtle.digest('SHA-256', joined);
+      const fullHash = [...new Uint8Array(fullDigest)]
+        .map((value) => value.toString(16).padStart(2, '0'))
+        .join('');
+      if (fullHash !== (manifest['files'] as Record<string, unknown>)?.['engine_wasm_bg.wasm'])
+        throw new Error('Hash WASM completo incorreto');
+      await bindings.default(joined);
+    } else {
+      await bindings.default('/phase/engine_wasm_bg.wasm');
+    }
     engineMeta = {
       sourceRevision: manifest['sourceRevision'],
       engineVersion: manifest['engineVersion'],
