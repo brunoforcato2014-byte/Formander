@@ -68,8 +68,8 @@ jobs:
       - run: pnpm --filter @formander/web build
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm exec playwright test tests/e2e/engine-wasm.spec.ts tests/e2e/engine-client.spec.ts tests/e2e/playground.spec.ts tests/e2e/staging-mobile.spec.ts
-      - name: Ensure this is still the current develop commit
-        run: test "$(git rev-parse HEAD)" = "$(git ls-remote origin refs/heads/develop | cut -f1)"
+      - name: Ensure this is still the current master commit
+        run: test "$(git rev-parse HEAD)" = "$(git ls-remote origin refs/heads/master | cut -f1)"
       - name: Deploy isolated staging Worker and Durable Object
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
