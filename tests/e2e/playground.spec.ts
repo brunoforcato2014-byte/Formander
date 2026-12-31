@@ -25,7 +25,7 @@ test("loads the pinned Phase WASM and opens a four-seat diagnostic game", async 
     .nth(1)
     .setInputFiles(resolve("build/playground/decks.json"));
   await page.getByRole("button", { name: "Criar Commander" }).click();
-  await expect(page.getByText(/Estado: RUNNING/)).toBeVisible({
+  await expect(page.locator(".battlefields .player-field")).toHaveCount(4, {
     timeout: 120_000,
   });
   await page.getByRole("button", { name: "··· Mais" }).click();

@@ -27,7 +27,7 @@ test("runs the staged four-seat fixture in a mobile browser", async ({
     .nth(1)
     .setInputFiles(resolve("build/playground/decks.json"));
   await page.getByRole("button", { name: "Criar Commander" }).click();
-  await expect(page.getByText(/Estado: RUNNING/)).toBeVisible({
+  await expect(page.locator(".battlefields .player-field")).toHaveCount(4, {
     timeout: 120_000,
   });
   await expect(page.getByRole("button", { name: /P4.*vida/ })).toBeVisible();
