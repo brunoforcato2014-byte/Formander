@@ -1,0 +1,11 @@
+{
+  "mtgjsonDate": "2027-01-02",
+  "scryfallUpdatedAt": "2027-01-02T10:02:05.989+00:00",
+  "scryfallUrl": "https://data.scryfall.io/oracle-cards/oracle-cards-20270102100205.jsonl.gz",
+  "phaseRevision": "9de77673d732be407e80cacb187ed195abd94abc",
+  "hashes": {
+    "cardData": "d9182ddf8caf04d25e55fdf204f2935c6b203fbd0b2365c5b9e42a37ee125dbd",
+    "scryfall": "f4786c8feb7f37f32bf79cc60544e200574fa694b2d7d05640346f0c6940facd"
+  },
+  "schemaVersion": 1
+}
