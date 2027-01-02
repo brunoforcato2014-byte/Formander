@@ -24,7 +24,11 @@
     "engine:test:privacy": "bash scripts/engine-build/test.sh opponent_hand_identity_is_absent_from_each_other_seat_projection",
     "engine:test:restore": "bash scripts/engine-build/test.sh priority_transition_survives_trusted_save_restore",
     "playground:prepare": "node scripts/playground/prepare-fixture.mjs",
-    "playground": "pnpm playground:prepare && pnpm dev:web"
+    "playground": "pnpm playground:prepare && pnpm dev:web",
+    "catalog:check": "node scripts/catalog-sync/cli.mjs check",
+    "catalog:sync": "node scripts/catalog-sync/cli.mjs sync",
+    "catalog:coverage": "node scripts/catalog-sync/cli.mjs coverage",
+    "catalog:pending": "node scripts/catalog-sync/cli.mjs pending"
   },
   "devDependencies": {
     "@playwright/test": "1.58.2",

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — catalog candidate pipeline
+
+- Added MTGJSON/Scryfall source checking, pinned Phase export and static coverage orchestration, source diffs, versioned candidate artifacts and persistent gap reports.
+- Added manual and daily GitHub Actions candidate generation. No automatic gameplay promotion or deployment.
+- Local full-corpus coverage remains unmeasured until the pipeline runs in a Rust environment.
+
 ## Unreleased — Engine Playground 02.2.1
 
 - Added conservative Smart Auto-Pass, manual Full Control, pause controls, turn and step limits, and Auto-Follow for the local diagnostic table.

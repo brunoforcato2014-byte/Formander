@@ -1,0 +1,66 @@
+name: Card catalog candidate
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "17 7 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: card-catalog
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    outputs:
+      changed: ${{ steps.source.outputs.changed }}
+      fingerprint: ${{ steps.source.outputs.fingerprint }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - id: source
+        run: node scripts/catalog-sync/cli.mjs check
+
+  candidate:
+    needs: check
+    if: needs.check.outputs.changed == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: rustup toolchain install nightly-2026-11-19 --profile minimal
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: vendor/phase -> target
+          key: cards-${{ hashFiles('vendor/phase/Cargo.lock') }}
+      - uses: actions/cache@v4
+        id: catalog-cache
+        with:
+          path: build/catalog
+          key: card-candidate-${{ needs.check.outputs.fingerprint }}-${{ hashFiles('vendor/phase/Cargo.lock') }}
+      - if: steps.catalog-cache.outputs.cache-hit != 'true'
+        run: |
+          corepack enable
+          pnpm catalog:sync -- --force
+      - if: steps.catalog-cache.outputs.cache-hit != 'true'
+        run: node --test scripts/coverage/report.test.mjs
+      - if: steps.catalog-cache.outputs.cache-hit != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: card-catalog-candidate
+          path: |
+            build/catalog/releases/
+            data/coverage/
+            docs/cards/
+          if-no-files-found: error
+          retention-days: 7
+      - run: git -C vendor/phase status --short

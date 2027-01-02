@@ -385,6 +385,8 @@ Usar ID de carta do Phase para execução e mapear de modo explícito aos identi
 - Arte original e token simbólico neutro são fallback; nenhuma carta deve depender de uma imagem para funcionar.
 
 ### 7.3 Pipeline reprodutível de atualização
+
+Implementação inicial: `pnpm catalog:check` consulta versões remotas; `pnpm catalog:sync` usa `oracle-gen`, `card-data-validate` e `coverage-report` do Phase fixado para produzir candidato e relatórios. `data/coverage/changes.json` compara texto Oracle, legalidade, impressões, sets e tokens. O workflow diário verifica a fonte antes de baixar o corpus. O candidato é artefato de CI; ativação para partidas ainda depende dos gates de engine e de uma etapa de publicação autorizada. A versão candidata não altera partidas existentes.
 ```text
 MTGJSON/Oracle/rulings e legalidade versionados
                  |
