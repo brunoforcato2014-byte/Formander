@@ -89,6 +89,32 @@ a {
   color: #e4c4a5;
   font-size: 0.85rem;
 }
+.combat-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 9px;
+  padding: 10px 14px;
+  border: 1px solid #b89858;
+  border-radius: 12px;
+  background: #1b2023;
+}
+.combat-toolbar div {
+  display: grid;
+  gap: 3px;
+  flex: 1 1 250px;
+}
+.combat-toolbar span,
+.combat-toolbar small {
+  color: #c7c9c5;
+  font-size: 12px;
+}
+.combat-toolbar .combat-confirm {
+  background: #c48b4c;
+  color: #171b1c;
+  font-weight: 800;
+}
 .control-row {
   display: flex;
   flex-wrap: wrap;

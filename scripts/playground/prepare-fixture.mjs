@@ -5,6 +5,7 @@ import { join } from "node:path";
 
 const source = "vendor/phase/crates/engine/tests/fixtures/integration_cards";
 const output = "build/playground";
+const browserOutput = "apps/web/public/playground-fixture";
 const seats = [
   {
     commander: "Adamaro, First to Desire",
@@ -103,3 +104,6 @@ writeFileSync(
 console.log(
   `Prepared ${Object.keys(cards).length} Phase fixture cards and four 100-card decks in ${output}`,
 );
+mkdirSync(browserOutput, { recursive: true });
+for (const name of ["cards.json", "decks.json", "manifest.json"])
+  writeFileSync(join(browserOutput, name), readFileSync(join(output, name)));

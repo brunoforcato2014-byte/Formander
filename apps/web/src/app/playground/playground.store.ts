@@ -74,7 +74,7 @@ export class PlaygroundStore {
   readonly autoFollow = signal(true);
   readonly autoRunning = signal(false);
   readonly autoReason = signal('Full Control: todas as ações são manuais.');
-  readonly autoPassLimit = signal(24);
+  readonly autoPassLimit = signal(128);
   readonly automaticPasses = signal(0);
   readonly manualActions = signal(0);
   readonly state = computed(() => {
@@ -244,7 +244,9 @@ export class PlaygroundStore {
     ] as const) {
       const response = await fetch(`/playground-fixture/${name}`, { cache: 'no-store' });
       if (!response.ok) {
-        this.error.set(`Fixture de staging indisponível: ${name}`);
+        this.error.set(
+          `Fixture local indisponível: ${name}. Execute pnpm playground:prepare ou carregue os arquivos manualmente.`,
+        );
         return;
       }
       const file = new File([await response.blob()], name, { type: 'application/json' });
@@ -296,15 +298,23 @@ export class PlaygroundStore {
   }
 
   async submit(action: { type: string; [key: string]: unknown }): Promise<void> {
+    const seat = this.selectedSeat();
     const applied = await this.operation(`Ação ${action.type}`, async () => {
       if (!this.client || this.stage() !== 'RUNNING') throw new Error('Partida indisponível');
-      await this.client.submitAction(this.selectedSeat(), action);
+      await this.client.submitAction(seat, action);
       this.manualActions.update((count) => count + 1);
       await this.refresh();
-      if (this.autoFollow() && !this.smartAutoPass()) await this.follow(this.view());
       return true;
     });
-    if (applied) void this.runAutoPass();
+    if (!applied) return;
+    if (
+      action.type !== 'MulliganDecision' &&
+      action.type !== 'SelectCards' &&
+      this.autoFollow() &&
+      !this.smartAutoPass()
+    )
+      await this.follow(this.view());
+    void this.runAutoPass();
   }
 
   setSmartAutoPass(enabled: boolean): void {
@@ -320,7 +330,7 @@ export class PlaygroundStore {
   }
 
   setAutoPassLimit(value: number): void {
-    if (Number.isInteger(value)) this.autoPassLimit.set(Math.max(1, Math.min(100, value)));
+    if (Number.isInteger(value)) this.autoPassLimit.set(Math.max(1, Math.min(512, value)));
   }
 
   stopAutoPass(reason = 'Interrompido pelo usuário'): void {
@@ -372,7 +382,6 @@ export class PlaygroundStore {
     let reason = 'Aguardando ação manual';
     try {
       if (!this.client || !currentView) return;
-      const startTurn = this.stateFrom(currentView)?.['turn_number'];
       for (let step = 0; step < this.autoPassLimit(); step++) {
         if (this.autoCancel || !this.smartAutoPass()) {
           reason = this.autoReason();
@@ -418,10 +427,6 @@ export class PlaygroundStore {
           break;
         }
         await this.refresh();
-        if (this.stateFrom(currentView)?.['turn_number'] !== startTurn) {
-          reason = 'Mudança de turno; retome manualmente';
-          break;
-        }
         if (step % 3 === 2) await new Promise<void>((resolve) => setTimeout(resolve, 0));
         if (step === this.autoPassLimit() - 1)
           reason = `Limite de ${this.autoPassLimit()} passes atingido`;
