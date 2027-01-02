@@ -1,30 +1,29 @@
 import { expect, test } from "@playwright/test";
-import { resolve } from "node:path";
 
 test("loads the pinned Phase WASM and opens a four-seat diagnostic game", async ({
   page,
 }) => {
   test.setTimeout(120_000);
   await page.goto("/playground");
+  await expect(page.getByRole("region", { name: "Lobby local" })).toBeVisible();
   await expect(
     page.getByRole("heading", { name: "Engine Playground" }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Inicializar WASM" }).click();
-  await expect(page.getByText(/Estado: READY/)).toBeVisible({
+  await expect(page.getByText("4/4 decks preparados")).toBeVisible({
     timeout: 120_000,
   });
-  await page
-    .locator("input[type=file]")
-    .nth(0)
-    .setInputFiles(resolve("build/playground/cards.json"));
-  await expect(page.getByText(/Catálogo: 24/)).toBeVisible({
-    timeout: 120_000,
-  });
-  await page
-    .locator("input[type=file]")
-    .nth(1)
-    .setInputFiles(resolve("build/playground/decks.json"));
-  await page.getByRole("button", { name: "Criar Commander" }).click();
+  await page.getByRole("button", { name: "Iniciar mesa" }).click();
+  await expect(page.getByRole("region", { name: "Mulligan" })).toBeVisible();
+  await expect(
+    page
+      .getByRole("region", { name: "Mulligan" })
+      .getByRole("button", { name: "Manter mão" }),
+  ).toHaveCount(1);
+  await expect(
+    page
+      .getByRole("region", { name: "Mulligan" })
+      .getByRole("button", { name: "Fazer mulligan" }),
+  ).toHaveCount(1);
   await expect(page.locator(".battlefields .player-field")).toHaveCount(4, {
     timeout: 120_000,
   });
@@ -107,6 +106,7 @@ test("loads the pinned Phase WASM and opens a four-seat diagnostic game", async 
   }
   const priority = JSON.parse((await projection.textContent())!);
   expect(priority.state.state.waiting_for.type).toBe("Priority");
+  await expect(page.getByRole("region", { name: "Mulligan" })).toHaveCount(0);
   await page.getByRole("button", { name: /P1.*vida/ }).click();
   await expect(
     page.locator('details[aria-label="Projeção do jogador"] summary'),
@@ -145,14 +145,72 @@ test("loads the pinned Phase WASM and opens a four-seat diagnostic game", async 
   await expect(
     page.getByRole("heading", { name: "Campo de batalha" }).locator(".."),
   ).toContainText("Mountain");
+  await page.getByRole("button", { name: "Smart Auto-Pass" }).click();
+  await expect(page.getByRole("button", { name: "Parar agora" })).toBeDisabled({
+    timeout: 120_000,
+  });
+  await expect(page.getByRole("status")).not.toContainText(
+    "Limite de 128 passes atingido",
+  );
   await page.screenshot({
     path: "test-results/playground.png",
     fullPage: true,
   });
 });
 
+test("P1 mulligans, keeps, then chooses each remaining seat", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await page.goto("/playground");
+  await expect(page.getByText("4/4 decks preparados")).toBeVisible({
+    timeout: 120_000,
+  });
+  await page.getByRole("button", { name: "Iniciar mesa" }).click();
+  const mulligan = page.getByRole("region", { name: "Mulligan" });
+  await mulligan.getByRole("button", { name: "Fazer mulligan" }).click();
+  await expect(
+    mulligan.getByRole("button", { name: "Manter mão" }),
+  ).toBeVisible();
+  await mulligan.getByRole("button", { name: "Manter mão" }).click();
+  await expect(mulligan).toContainText("Este lugar já decidiu");
+  await expect(
+    mulligan.getByRole("button", { name: "Manter mão" }),
+  ).toHaveCount(0);
+  for (const seat of [2, 3, 4]) {
+    await mulligan.getByRole("button", { name: `P${seat}` }).click();
+    await mulligan.getByRole("button", { name: "Manter mão" }).click();
+  }
+  await expect(mulligan).toHaveCount(0);
+});
+
+test("a later mulligan lets the player choose cards for the bottom", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await page.goto("/playground");
+  await expect(page.getByText("4/4 decks preparados")).toBeVisible({
+    timeout: 120_000,
+  });
+  await page.getByRole("button", { name: "Iniciar mesa" }).click();
+  const mulligan = page.getByRole("region", { name: "Mulligan" });
+  await mulligan.getByRole("button", { name: "Fazer mulligan" }).click();
+  await mulligan.getByRole("button", { name: "Fazer mulligan" }).click();
+  await mulligan.getByRole("button", { name: "Manter mão" }).click();
+  await expect(mulligan).toContainText("Escolha 1 carta para colocar no fundo");
+  await mulligan.locator("app-card-tile").first().click();
+  await mulligan
+    .getByRole("button", { name: "Confirmar cartas do fundo" })
+    .click();
+  await expect(mulligan).toContainText("Este lugar já decidiu");
+});
+
 test("rejects a deck file without four Phase seats", async ({ page }) => {
   await page.goto("/playground");
+  await expect(page.getByText("4/4 decks preparados")).toBeVisible({
+    timeout: 120_000,
+  });
+  await page.getByText("Preparação manual e diagnóstico").click();
   await page
     .locator("input[type=file]")
     .nth(1)
@@ -161,10 +219,9 @@ test("rejects a deck file without four Phase seats", async ({ page }) => {
       mimeType: "application/json",
       buffer: Buffer.from('{"player":{}}'),
     });
-  await expect(page.getByRole("alert")).toContainText("DeckList do Phase");
   await expect(
-    page.getByRole("button", { name: "Criar Commander" }),
-  ).toBeDisabled();
+    page.getByRole("region", { name: "Lobby local" }).getByRole("alert"),
+  ).toContainText("DeckList do Phase");
 });
 
 test("reports missing WASM artifact with a preparation command", async ({
@@ -174,6 +231,5 @@ test("reports missing WASM artifact with a preparation command", async ({
     route.fulfill({ status: 404 }),
   );
   await page.goto("/playground");
-  await page.getByRole("button", { name: "Inicializar WASM" }).click();
   await expect(page.getByRole("alert")).toContainText("pnpm phase:build");
 });

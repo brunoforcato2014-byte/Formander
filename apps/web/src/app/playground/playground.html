@@ -14,7 +14,58 @@
       <a href="/">Voltar ao diagnóstico</a>
     </header>
 
-    <section class="panel controls" aria-label="Preparação da engine">
+    @if (!store.view()) {
+      <section class="lobby" aria-label="Lobby local">
+        <div class="lobby-heading">
+          <div>
+            <span class="eyebrow">COMMANDER · QUATRO LUGARES</span>
+            <h2>{{ tableName }}</h2>
+          </div>
+          <span class="lobby-badge">Mesa local de desenvolvimento</span>
+        </div>
+        <p>
+          Os quatro decks locais são carregados automaticamente. Cada lugar usa sua própria projeção
+          da engine.
+        </p>
+        @if (store.error()) {
+          <p class="error" role="alert">{{ store.error() }}</p>
+        }
+        <div class="lobby-seats">
+          @for (seat of seats; track $index) {
+            <div class="lobby-seat" [class.occupied]="$index === 0 || !!store.deckData()">
+              <span class="seat-avatar">{{ $index === 0 ? 'F' : $index + 1 }}</span>
+              <strong>{{ seat }}</strong>
+              <small>{{
+                $index === 0
+                  ? 'Anfitrião neste navegador'
+                  : store.deckData()
+                    ? 'Deck do fixture carregado'
+                    : 'Aguardando deck'
+              }}</small>
+            </div>
+          }
+        </div>
+        <div class="lobby-footer">
+          <span>{{ store.deckData() ? '4/4 decks preparados' : '0/4 decks preparados' }}</span
+          ><span>Ao iniciar, a engine distribui as mãos e abre o mulligan.</span
+          ><button
+            type="button"
+            [disabled]="
+              store.busy() ||
+              store.stage() !== 'READY' ||
+              !store.catalogCount() ||
+              !store.deckData()
+            "
+            (click)="create()"
+          >
+            Iniciar mesa
+          </button>
+        </div>
+      </section>
+    }
+
+    <details class="panel controls" aria-label="Preparação da engine">
+      <summary>Preparação manual e diagnóstico</summary>
       <h2>Preparação</h2>
       <p>
         <strong>Estado:</strong> {{ store.stage() }} · <strong>Perfil:</strong>
@@ -83,9 +134,69 @@
       @if (store.error()) {
         <p class="error" role="alert">{{ store.error() }}</p>
       }
-    </section>
+    </details>
 
     @if (store.view()) {
+      @if (store.state()?.['waiting_for']; as waiting) {
+        @if ($any(waiting)['type'] === 'MulliganDecision') {
+          <section class="mulligan-screen" aria-label="Mulligan">
+            <span class="eyebrow">MÃO INICIAL · P{{ store.selectedSeat() + 1 }}</span>
+            <h2>Escolha sua mão</h2>
+            <p>
+              Decida sobre esta mão e selecione o próximo lugar. A partida começa quando todos
+              terminarem.
+            </p>
+            <nav class="mulligan-seats" aria-label="Lugares da mesa">
+              @for (seat of seats; track $index) {
+                <button
+                  type="button"
+                  [class.active]="store.selectedSeat() === $index"
+                  [class.done]="!pendingEntry($index)"
+                  [disabled]="store.busy()"
+                  (click)="mulliganSeat($index)"
+                >
+                  P{{ $index + 1 }} {{ pendingEntry($index) ? '' : '✓' }}
+                </button>
+              }
+            </nav>
+            <div class="mulligan-hand">
+              @for (card of store.hand(); track card['id']) {
+                <app-card-tile
+                  [card]="card"
+                  [selected]="bottomSelected.has(+$any(card['id']))"
+                  (choose)="toggleBottom(card)"
+                />
+              }
+            </div>
+            @if (bottomCount(); as count) {
+              <p>
+                Escolha {{ count }} {{ count === 1 ? 'carta' : 'cartas' }} para colocar no fundo da
+                biblioteca.
+              </p>
+              <button
+                type="button"
+                [disabled]="store.busy() || !bottomAction()"
+                (click)="submitMulligan(bottomAction()!)"
+              >
+                Confirmar cartas do fundo
+              </button>
+            }
+            <div class="mulligan-choices">
+              @for (choice of mulliganActions(); track $index) {
+                <button type="button" [disabled]="store.busy()" (click)="submitMulligan(choice)">
+                  {{ mulliganLabel(choice) }}
+                </button>
+              }
+            </div>
+            @if (!pendingEntry()) {
+              <p>Este lugar já decidiu. Selecione outro lugar sem ✓.</p>
+            }
+            @if (store.error()) {
+              <p class="error" role="alert">{{ store.error() }}</p>
+            }
+          </section>
+        }
+      }
       <section class="play-controls" aria-label="Controle de prioridade">
         <div class="mode-buttons">
           <button
@@ -136,7 +247,7 @@
           <input
             type="number"
             min="1"
-            max="100"
+            max="512"
             [value]="store.autoPassLimit()"
             (change)="store.setAutoPassLimit(+$any($event.target).value)"
         /></label>
@@ -163,6 +274,51 @@
             <span [class.current]="store.state()?.['phase'] === phase[0]">{{ phase[1] }}</span>
           }
         </nav>
+        @if (combatMode(); as mode) {
+          <section class="combat-toolbar" aria-label="Declaração de combate">
+            <div>
+              <strong>{{
+                mode === 'attack' ? 'Declare os atacantes' : 'Declare os bloqueadores'
+              }}</strong>
+              <span>{{
+                mode === 'attack'
+                  ? 'Clique na criatura e depois no jogador atacado.'
+                  : 'Clique na criatura defensora e depois na atacante.'
+              }}</span>
+              @if (selectedCombatCardId !== null) {
+                <small>Selecionada: #{{ selectedCombatCardId }}</small>
+              }
+              @for (route of combatDraftEntries(); track route[0]) {
+                <small class="combat-route"
+                  >{{ cardName(route[0]) }} →
+                  {{ mode === 'attack' ? 'P' + (route[1] + 1) : cardName(route[1]) }}</small
+                >
+              }
+            </div>
+            <button type="button" [disabled]="store.busy()" (click)="clearCombatDraft()">
+              Limpar seleção
+            </button>
+            <button
+              type="button"
+              class="combat-confirm"
+              [disabled]="store.busy() || !combatAction()"
+              (click)="confirmCombat()"
+            >
+              {{
+                mode === 'attack'
+                  ? attackDraft.size
+                    ? 'Confirmar ataque'
+                    : 'Não atacar'
+                  : blockDraft.size
+                    ? 'Confirmar bloqueios'
+                    : 'Não bloquear'
+              }}
+            </button>
+            @if (!combatAction()) {
+              <small>Esta combinação não foi oferecida pela engine.</small>
+            }
+          </section>
+        }
         <div class="seats" [class.focused-grid]="focusedSeat !== null">
           @for (player of store.players(); track $index) {
             @if (focusedSeat === null || focusedSeat === $index) {
@@ -197,6 +353,7 @@
             @if (focusedSeat === null || focusedSeat === $index) {
               <article
                 class="player-field field-{{ $index }}"
+                [attr.data-combat-seat]="$index"
                 [class.focused]="focusedSeat === $index"
                 [class.viewed]="store.selectedSeat() === $index"
               >
@@ -204,8 +361,13 @@
                   <button
                     type="button"
                     class="field-player-select"
+                    [class.combat-target]="
+                      combatMode() === 'attack' &&
+                      selectedCombatCardId !== null &&
+                      attackTargets(selectedCombatCardId).includes($index)
+                    "
                     [disabled]="store.busy()"
-                    (click)="store.selectSeat($index)"
+                    (click)="selectBattlefieldPlayer($index)"
                   >
                     P{{ $index + 1 }} · {{ player['life'] ?? '—' }} vida</button
                   ><button
@@ -226,11 +388,29 @@
                   >
                   <div class="zone-cards">
                     @for (card of zone($index, 'creatures'); track card['id']) {
-                      <app-card-tile
-                        [card]="card"
-                        [selected]="store.selectedCardId() === card['id']"
-                        (choose)="store.selectCard(card)"
-                      />
+                      <div
+                        [attr.data-combat-card-id]="card['id']"
+                        class="combat-card"
+                        [class.combat-option]="
+                          combatMode() === 'attack'
+                            ? attackTargets(+$any(card['id'])).length
+                            : combatMode() === 'block' &&
+                              (blockTargets(+$any(card['id'])).length ||
+                                (selectedCombatCardId !== null &&
+                                  blockTargets(selectedCombatCardId).includes(+$any(card['id']))))
+                        "
+                      >
+                        <app-card-tile
+                          [card]="card"
+                          [selected]="
+                            store.selectedCardId() === card['id'] ||
+                            selectedCombatCardId === card['id'] ||
+                            attackDraft.has(+$any(card['id'])) ||
+                            blockDraft.has(+$any(card['id']))
+                          "
+                          (choose)="selectBattlefieldCard(card)"
+                        />
+                      </div>
                     }
                   </div>
                 </div>
@@ -274,6 +454,46 @@
               </article>
             }
           }
+          <svg
+            class="combat-arrows"
+            [attr.viewBox]="'0 0 ' + boardSize().width + ' ' + boardSize().height"
+            aria-hidden="true"
+          >
+            <defs>
+              <marker
+                id="combat-attack-tip"
+                markerWidth="10"
+                markerHeight="10"
+                refX="8"
+                refY="5"
+                orient="auto"
+              >
+                <path d="M0 0 L10 5 L0 10 Z" fill="#f8c36e" />
+              </marker>
+              <marker
+                id="combat-block-tip"
+                markerWidth="10"
+                markerHeight="10"
+                refX="8"
+                refY="5"
+                orient="auto"
+              >
+                <path d="M0 0 L10 5 L0 10 Z" fill="#8fd4ed" />
+              </marker>
+            </defs>
+            @for (arrow of combatArrows(); track $index) {
+              <line
+                [attr.x1]="arrow.x1"
+                [attr.y1]="arrow.y1"
+                [attr.x2]="arrow.x2"
+                [attr.y2]="arrow.y2"
+                [class.block-arrow]="arrow.kind === 'block'"
+                [attr.marker-end]="
+                  arrow.kind === 'attack' ? 'url(#combat-attack-tip)' : 'url(#combat-block-tip)'
+                "
+              />
+            }
+          </svg>
         </div>
       </section>
       <section class="hand-dock" aria-label="Mão e ações rápidas">
